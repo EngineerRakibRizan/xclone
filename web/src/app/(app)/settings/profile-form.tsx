@@ -146,7 +146,7 @@ export function ProfileForm({ me: initial }: { me: Me }) {
       <FormError message={error && Object.keys(error.errors).length === 0 ? error.message : null} />
 
       <div className="flex items-center gap-4">
-        <Button type="submit" variant="solid" disabled={saving}>
+        <Button type="submit" variant="primary" disabled={saving}>
           {saving ? "Saving…" : "Save changes"}
         </Button>
         <span role="status" className="text-sm text-ink-2">

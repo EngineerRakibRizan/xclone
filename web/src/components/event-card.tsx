@@ -1,0 +1,80 @@
+import { ArrowDownRight, ArrowUpRight, BadgeCheck, FlaskConical, Newspaper } from "lucide-react";
+import { cx } from "@/lib/format";
+import type { PostEvent } from "@/lib/types";
+
+const price = new Intl.NumberFormat("en", { minimumFractionDigits: 2, maximumFractionDigits: 5 });
+
+function clock(iso: string): string {
+  return new Date(iso).toLocaleString("en", { hour: "numeric", minute: "2-digit", day: "numeric", month: "short" });
+}
+
+/**
+ * The verified record a post is talking about. Figures here come straight
+ * from the data provider. AI-written text above it is commentary and is not
+ * allowed to contain prices at all, so the two can't be confused.
+ */
+export function EventCard({ event }: { event: PostEvent }) {
+  if (event.kind === "news") {
+    const content = (
+      <>
+        <span className="flex items-center gap-1.5 text-[0.8125rem] text-ink-3">
+          <Newspaper size={14} aria-hidden="true" /> {event.source}
+        </span>
+        <span className="mt-1 block font-semibold leading-snug text-ink">{event.title}</span>
+      </>
+    );
+
+    return event.url ? (
+      <a
+        href={event.url}
+        target="_blank"
+        rel="noopener noreferrer nofollow"
+        data-interactive
+        className="mt-3 block rounded-2xl border border-line px-3.5 py-3 transition-colors hover:bg-surface"
+      >
+        {content}
+      </a>
+    ) : (
+      <div className="mt-3 rounded-2xl border border-line px-3.5 py-3">{content}</div>
+    );
+  }
+
+  const change = event.change_pct ?? 0;
+  const up = change >= 0;
+  const Arrow = up ? ArrowUpRight : ArrowDownRight;
+
+  return (
+    <div data-interactive className="mt-3 cursor-default overflow-hidden rounded-2xl border border-line">
+      <div className="flex items-start justify-between gap-4 px-3.5 pt-3">
+        <div className="min-w-0">
+          <p className="text-[0.8125rem] font-semibold text-ink-3">{event.symbol}</p>
+          <p className="mt-0.5 text-[1.5rem] font-bold leading-none tracking-[-0.02em] text-ink">
+            {event.price !== null ? price.format(event.price) : "—"}
+            {event.currency ? <span className="ml-1.5 text-[0.8125rem] font-semibold tracking-normal text-ink-3">{event.currency}</span> : null}
+          </p>
+        </div>
+
+        <div className="text-right">
+          <p className={cx("inline-flex items-center gap-0.5 rounded-full px-2 py-1 text-[0.875rem] font-bold tabular-nums", up ? "bg-up/10 text-up" : "bg-down/10 text-down")}>
+            <Arrow size={16} strokeWidth={2.6} aria-hidden="true" />
+            <span className="sr-only">{up ? "Up" : "Down"}</span>
+            {Math.abs(change).toFixed(2)}%
+          </p>
+          {event.window_minutes ? <p className="mt-1 text-[0.75rem] text-ink-3">in {event.window_minutes} min</p> : null}
+        </div>
+      </div>
+
+      {event.simulated ? (
+        <p className="mt-3 flex items-center gap-1.5 bg-accent-soft px-3.5 py-2 text-[0.75rem] font-medium text-ink">
+          <FlaskConical size={13} aria-hidden="true" />
+          Simulated data for development. Not a real price.
+        </p>
+      ) : (
+        <p className="mt-3 flex items-center gap-1.5 border-t border-line px-3.5 py-2 text-[0.75rem] text-ink-3">
+          <BadgeCheck size={14} className="text-up" aria-hidden="true" />
+          Market data from {event.source}, <time dateTime={event.as_of} suppressHydrationWarning>{clock(event.as_of)}</time>
+        </p>
+      )}
+    </div>
+  );
+}

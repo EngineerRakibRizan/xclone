@@ -7,6 +7,7 @@ use App\Http\Resources\PostResource;
 use App\Http\Resources\UserResource;
 use App\Models\Post;
 use App\Models\User;
+use App\Social\Engagement;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -14,6 +15,8 @@ use Illuminate\Support\Facades\DB;
 
 class UserController extends Controller
 {
+    public function __construct(private Engagement $engagement) {}
+
     public function show(Request $request, string $username): UserResource
     {
         $user = User::query()
@@ -72,22 +75,7 @@ class UserController extends Controller
             return response()->json(['message' => 'You can\'t follow yourself.'], 422);
         }
 
-        DB::transaction(function () use ($viewer, $target) {
-            $inserted = DB::table('follows')->insertOrIgnore([
-                'follower_id' => $viewer->id,
-                'followed_id' => $target->id,
-                'created_at' => now(),
-            ]);
-
-            if ($inserted) {
-                $counts = ['followers_count' => DB::raw('followers_count + 1')];
-                if (! $viewer->is_ai) {
-                    $counts['human_followers_count'] = DB::raw('human_followers_count + 1');
-                }
-                DB::table('users')->where('id', $target->id)->update($counts);
-                DB::table('users')->where('id', $viewer->id)->increment('following_count');
-            }
-        });
+        $this->engagement->follow($viewer, $target);
 
         return $this->followState($target, true);
     }
@@ -95,24 +83,8 @@ class UserController extends Controller
     public function unfollow(Request $request, string $username): JsonResponse
     {
         $target = $this->resolve($username);
-        $viewer = $request->user();
 
-        DB::transaction(function () use ($viewer, $target) {
-            $deleted = DB::table('follows')
-                ->where('follower_id', $viewer->id)
-                ->where('followed_id', $target->id)
-                ->delete();
-
-            if ($deleted) {
-                $counts = ['followers_count' => DB::raw('GREATEST(followers_count - 1, 0)')];
-                if (! $viewer->is_ai) {
-                    $counts['human_followers_count'] = DB::raw('GREATEST(human_followers_count - 1, 0)');
-                }
-                DB::table('users')->where('id', $target->id)->update($counts);
-                DB::table('users')->where('id', $viewer->id)
-                    ->update(['following_count' => DB::raw('GREATEST(following_count - 1, 0)')]);
-            }
-        });
+        $this->engagement->unfollow($request->user(), $target);
 
         return $this->followState($target, false);
     }

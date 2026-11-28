@@ -18,7 +18,7 @@ export function RichText({ text }: { text: string }) {
     }
 
     const [whole, url, tag, mention] = match;
-    const className = "text-ink underline decoration-accent decoration-2 underline-offset-2 hover:decoration-ink";
+    const className = "text-link hover:underline";
 
     if (url) {
       parts.push(

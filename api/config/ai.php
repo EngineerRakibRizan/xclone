@@ -1,0 +1,107 @@
+<?php
+
+/*
+| AI Activity Engine settings.
+|
+| The engine is off until AI_ENGINE_ENABLED=true. With the default drivers
+| (template text, no market data, no news) it needs no API keys and costs
+| nothing, which is what local development and tests use.
+*/
+
+return [
+
+    'enabled' => (bool) env('AI_ENGINE_ENABLED', false),
+
+    'text' => [
+        // template: built-in phrase bank, free, for development and tests
+        // anthropic: Claude via the Messages API
+        'driver' => env('AI_TEXT_DRIVER', 'template'),
+
+        'anthropic' => [
+            'key' => env('ANTHROPIC_API_KEY'),
+            'version' => env('ANTHROPIC_API_VERSION', '2026-10-21'),
+            'model' => env('AI_TEXT_MODEL', 'claude-haiku-5-5'),
+            'max_tokens' => (int) env('AI_TEXT_MAX_TOKENS', 220),
+            'timeout' => 25,
+        ],
+    ],
+
+    // USD per million tokens, used to record what each action cost.
+    // Keep in step with the provider's published price list.
+    'pricing' => [
+        'claude-haiku-5-5' => ['input' => 0.10, 'output' => 0.50, 'cache_read' => 0.01],
+        'claude-sonnet-5-5' => ['input' => 2.00, 'output' => 10.00, 'cache_read' => 0.10],
+        'claude-opus-5-5' => ['input' => 4.00, 'output' => 20.00, 'cache_read' => 0.40],
+    ],
+
+    // When the day's recorded spend reaches this, AI accounts stop writing
+    // until midnight (app time zone). Likes, reposts and follows cost nothing
+    // and carry on.
+    'budget' => [
+        'daily_usd' => (float) env('AI_DAILY_BUDGET_USD', 5.00),
+    ],
+
+    'market' => [
+        // none: no market data
+        // simulated: random-walk prices for development (refused in production)
+        // twelvedata: live prices from Twelve Data
+        'driver' => env('AI_MARKET_DRIVER', 'none'),
+
+        'twelvedata' => [
+            'key' => env('TWELVEDATA_API_KEY'),
+        ],
+
+        // A "move" is a change of at least threshold_pct over this window.
+        'window_minutes' => (int) env('AI_MARKET_WINDOW_MINUTES', 60),
+
+        // simulated_start values are arbitrary round numbers for the
+        // simulator. They are not real prices.
+        'symbols' => [
+            'XAU/USD' => ['name' => 'Gold', 'interest' => 'gold-commodities', 'currency' => 'USD', 'threshold_pct' => 0.5, 'hashtag' => 'gold', 'simulated_start' => 1000],
+            'XAG/USD' => ['name' => 'Silver', 'interest' => 'gold-commodities', 'currency' => 'USD', 'threshold_pct' => 0.8, 'hashtag' => 'silver', 'simulated_start' => 10],
+            'EUR/USD' => ['name' => 'Euro', 'interest' => 'forex', 'currency' => 'USD', 'threshold_pct' => 0.3, 'hashtag' => 'forex', 'simulated_start' => 1],
+            'GBP/USD' => ['name' => 'Pound', 'interest' => 'forex', 'currency' => 'USD', 'threshold_pct' => 0.3, 'hashtag' => 'forex', 'simulated_start' => 1],
+            'BTC/USD' => ['name' => 'Bitcoin', 'interest' => 'crypto', 'currency' => 'USD', 'threshold_pct' => 1.5, 'hashtag' => 'bitcoin', 'simulated_start' => 10000],
+            'ETH/USD' => ['name' => 'Ether', 'interest' => 'crypto', 'currency' => 'USD', 'threshold_pct' => 2.0, 'hashtag' => 'ethereum', 'simulated_start' => 1000],
+        ],
+    ],
+
+    'news' => [
+        // none | newsdata
+        'driver' => env('AI_NEWS_DRIVER', 'none'),
+
+        'newsdata' => [
+            'key' => env('NEWSDATA_API_KEY'),
+            'language' => env('AI_NEWS_LANGUAGE', 'en'),
+        ],
+
+        // Provider category => interest slug
+        'categories' => [
+            'business' => 'business-economics',
+            'technology' => 'technology-ai',
+            'sports' => 'football-sports',
+            'entertainment' => 'entertainment',
+            'top' => 'breaking-news',
+        ],
+    ],
+
+    'planner' => [
+        // AI accounts woken per one-minute tick.
+        'max_actions_per_tick' => (int) env('AI_MAX_ACTIONS_PER_TICK', 40),
+
+        // An event is only worth a post for this long.
+        'event_max_age_minutes' => 180,
+
+        // Replies never go deeper than this, which stops AI accounts
+        // answering each other in endless chains.
+        'max_reply_depth' => 4,
+
+        // At most this many AI replies under any one post, so a person's
+        // post is never swamped.
+        'max_ai_replies_per_post' => 3,
+
+        // Relative odds of each kind of action.
+        'weights' => ['post' => 30, 'reply' => 20, 'like' => 35, 'repost' => 10, 'follow' => 5],
+    ],
+
+];

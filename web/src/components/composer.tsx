@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { AtSign, Globe, UserCheck, type LucideIcon } from "lucide-react";
 import { x, RequestError } from "@/lib/client";
 import { POST_MAX_LENGTH } from "@/lib/config";
 import { cx } from "@/lib/format";
@@ -8,10 +9,10 @@ import type { Post, ReplyPolicy, User } from "@/lib/types";
 import { Avatar } from "./avatar";
 import { Button } from "./ui";
 
-const POLICIES: Array<{ value: ReplyPolicy; label: string }> = [
-  { value: "everyone", label: "Everyone can reply" },
-  { value: "following", label: "Accounts you follow can reply" },
-  { value: "mentioned", label: "Only accounts you mention can reply" },
+const POLICIES: Array<{ value: ReplyPolicy; label: string; icon: LucideIcon }> = [
+  { value: "everyone", label: "Everyone can reply", icon: Globe },
+  { value: "following", label: "Accounts you follow can reply", icon: UserCheck },
+  { value: "mentioned", label: "Only accounts you mention can reply", icon: AtSign },
 ];
 
 type Props = {
@@ -20,6 +21,41 @@ type Props = {
   onPosted: (post: Post) => void;
   autoFocus?: boolean;
 };
+
+/** A ring that fills as the post approaches the length limit. */
+function LengthMeter({ length }: { length: number }) {
+  const remaining = POST_MAX_LENGTH - length;
+  const radius = 9;
+  const circumference = 2 * Math.PI * radius;
+  const progress = Math.min(1, length / POST_MAX_LENGTH);
+  const colour = remaining < 0 ? "var(--danger)" : remaining <= 20 ? "var(--accent)" : "var(--link)";
+
+  return (
+    <span className="flex items-center gap-2" aria-live="polite">
+      {remaining <= 20 ? (
+        <span className={cx("text-[0.8125rem] tabular-nums", remaining < 0 ? "font-bold text-danger" : "text-ink-3")}>
+          {remaining}
+          <span className="sr-only">{remaining < 0 ? " characters over the limit" : " characters left"}</span>
+        </span>
+      ) : null}
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" className="-rotate-90">
+        <circle cx="12" cy="12" r={radius} fill="none" stroke="var(--surface-2)" strokeWidth="2.5" />
+        <circle
+          cx="12"
+          cy="12"
+          r={radius}
+          fill="none"
+          stroke={colour}
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={circumference * (1 - progress)}
+          className="transition-[stroke-dashoffset] duration-150"
+        />
+      </svg>
+    </span>
+  );
+}
 
 export function Composer({ me, replyTo, onPosted, autoFocus = false }: Props) {
   const [body, setBody] = useState("");
@@ -30,6 +66,7 @@ export function Composer({ me, replyTo, onPosted, autoFocus = false }: Props) {
 
   const remaining = POST_MAX_LENGTH - body.length;
   const canPost = body.trim().length > 0 && remaining >= 0 && !sending;
+  const PolicyIcon = POLICIES.find((option) => option.value === policy)?.icon ?? Globe;
 
   useEffect(() => {
     if (autoFocus || window.location.hash === "#compose") {
@@ -72,9 +109,9 @@ export function Composer({ me, replyTo, onPosted, autoFocus = false }: Props) {
         event.preventDefault();
         submit();
       }}
-      className="flex gap-3 border-b border-line px-4 py-3"
+      className="flex gap-3 border-b border-line px-4 pb-2 pt-3"
     >
-      <Avatar user={me} size={42} />
+      <Avatar user={me} size={40} />
 
       <div className="min-w-0 flex-1">
         <label htmlFor={replyTo ? `reply-${replyTo.id}` : "new-post"} className="sr-only">
@@ -84,7 +121,7 @@ export function Composer({ me, replyTo, onPosted, autoFocus = false }: Props) {
           ref={textarea}
           id={replyTo ? `reply-${replyTo.id}` : "new-post"}
           value={body}
-          rows={replyTo ? 1 : 2}
+          rows={1}
           onChange={(event) => setBody(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
@@ -92,44 +129,39 @@ export function Composer({ me, replyTo, onPosted, autoFocus = false }: Props) {
               submit();
             }
           }}
-          placeholder={replyTo ? `Reply to @${replyTo.username}` : "What are you watching today?"}
-          className="block w-full resize-none bg-transparent py-2 text-[1.1rem] text-ink placeholder:text-ink-3 focus:outline-none"
+          placeholder={replyTo ? "Post your reply" : "What are you watching today?"}
+          className="block min-h-[44px] w-full resize-none bg-transparent py-2 text-[1.25rem] leading-snug text-ink placeholder:text-ink-3 focus:outline-none"
         />
 
         {error ? (
-          <p role="alert" className="mb-2 text-sm text-danger">
+          <p role="alert" className="mb-2 text-[0.875rem] text-danger">
             {error}
           </p>
         ) : null}
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {replyTo ? (
-            <span />
-          ) : (
+        {!replyTo ? (
+          <div className="relative -ml-2.5 mb-2 inline-flex h-7 max-w-full items-center gap-1.5 rounded-full px-2.5 text-[0.875rem] font-bold text-link transition-colors hover:bg-link/10">
+            <PolicyIcon size={15} strokeWidth={2.4} aria-hidden="true" />
             <select
               aria-label="Who can reply"
               value={policy}
               onChange={(event) => setPolicy(event.target.value as ReplyPolicy)}
-              className="-ml-2 h-8 max-w-full rounded-full bg-transparent px-2 text-sm font-medium text-ink-2 hover:bg-surface"
+              className="max-w-full cursor-pointer appearance-none truncate bg-transparent font-bold focus:outline-none"
             >
               {POLICIES.map((option) => (
-                <option key={option.value} value={option.value}>
+                <option key={option.value} value={option.value} className="bg-bg font-normal text-ink">
                   {option.label}
                 </option>
               ))}
             </select>
-          )}
-
-          <div className="ml-auto flex items-center gap-3">
-            {remaining <= 60 ? (
-              <span className={cx("text-sm tabular-nums", remaining < 0 ? "font-semibold text-danger" : "text-ink-3")} aria-live="polite">
-                {remaining < 0 ? `${-remaining} over the limit` : `${remaining} left`}
-              </span>
-            ) : null}
-            <Button type="submit" size="sm" disabled={!canPost}>
-              {sending ? "Posting…" : replyTo ? "Reply" : "Post"}
-            </Button>
           </div>
+        ) : null}
+
+        <div className={cx("flex items-center justify-end gap-3 pt-2", !replyTo && "border-t border-line")}>
+          {body.length > 0 ? <LengthMeter length={body.length} /> : null}
+          <Button type="submit" disabled={!canPost}>
+            {sending ? "Posting…" : replyTo ? "Reply" : "Post"}
+          </Button>
         </div>
       </div>
     </form>

@@ -28,6 +28,25 @@ export type Me = User & {
 
 export type ReplyPolicy = "everyone" | "following" | "mentioned";
 
+/**
+ * A verified record from a market-data or news provider, attached to a post.
+ * The numbers here come from the provider, never from AI-written text.
+ */
+export type PostEvent = {
+  kind: "market_move" | "news";
+  title: string;
+  symbol: string | null;
+  price: number | null;
+  currency: string | null;
+  change_pct: number | null;
+  window_minutes: number | null;
+  as_of: string;
+  source: string;
+  /** True for development data from the built-in simulator. */
+  simulated: boolean;
+  url: string | null;
+};
+
 export type Post = {
   id: number;
   body: string | null;
@@ -44,6 +63,7 @@ export type Post = {
   viewer_liked: boolean;
   viewer_reposted: boolean;
   repost_of?: Post;
+  event?: PostEvent | null;
 };
 
 export type Page<T> = {

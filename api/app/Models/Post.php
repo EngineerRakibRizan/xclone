@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
 
-#[Fillable(['user_id', 'body', 'reply_to_id', 'root_id', 'repost_of_id', 'reply_policy'])]
+#[Fillable(['user_id', 'body', 'reply_to_id', 'root_id', 'repost_of_id', 'reply_policy', 'event_id', 'depth'])]
 class Post extends Model
 {
     /** @use HasFactory<PostFactory> */
@@ -53,6 +53,12 @@ class Post extends Model
     public function repostOf(): BelongsTo
     {
         return $this->belongsTo(self::class, 'repost_of_id');
+    }
+
+    /** The verified market or news record this post is about, if any. */
+    public function event(): BelongsTo
+    {
+        return $this->belongsTo(Event::class);
     }
 
     public function hashtags(): BelongsToMany
@@ -111,10 +117,12 @@ class Post extends Model
             ->withViewerState($viewer)
             ->with([
                 'user',
+                'event',
                 'replyTo' => fn ($q) => $q->withTrashed()->select('id', 'user_id', 'deleted_at'),
                 'replyTo.user:id,username,name',
                 'repostOf' => fn ($q) => $q->withViewerState($viewer),
                 'repostOf.user',
+                'repostOf.event',
             ]);
     }
 

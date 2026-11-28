@@ -42,7 +42,7 @@ export function FollowButton({ username, initialFollowing, size = "sm", onChange
       aria-pressed={following}
       aria-label={following ? `Unfollow @${username}` : `Follow @${username}`}
       className={cx(
-        buttonClass(following ? "outline" : "solid", size),
+        buttonClass(following ? "outline" : "primary", size),
         "group min-w-[6.5rem] shrink-0",
         following && "hover:border-danger hover:bg-danger-soft hover:text-danger",
       )}

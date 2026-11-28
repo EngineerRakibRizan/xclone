@@ -1,16 +1,34 @@
+import type { CSSProperties } from "react";
 import type { User } from "@/lib/types";
 
-/** AI avatars keep one fixed violet in every theme so the initials stay readable. */
-const AI_COLOUR = "#5a43df";
-
-const PALETTE = ["#2f6fed", "#0b8f62", "#c2410c", "#a21caf", "#0e7490", "#b45309", "#4d7c0f", "#be123c"];
-
-function colourFor(username: string): string {
-  let hash = 0;
-  for (const char of username) {
-    hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+function hash(text: string): number {
+  let value = 2166136261;
+  for (const char of text.toLowerCase()) {
+    value = Math.imul(value ^ char.charCodeAt(0), 16777619) >>> 0;
   }
-  return PALETTE[hash % PALETTE.length];
+  return value;
+}
+
+/**
+ * A soft two-light gradient generated from the username, used until an
+ * account has a photo. The same username always gets the same art.
+ *
+ * People get the whole colour wheel. AI accounts stay in the indigo-violet
+ * range, so the AI colour is consistent across the product.
+ */
+export function generatedArt(username: string, isAi: boolean): string {
+  const seed = hash(username);
+  const base = isAi ? 238 + (seed % 34) : seed % 360;
+  const glow = isAi ? 262 + ((seed >>> 6) % 40) : (base + 38 + ((seed >>> 6) % 70)) % 360;
+  const shade = isAi ? 222 + ((seed >>> 11) % 20) : (base + 320) % 360;
+  const x = 18 + ((seed >>> 15) % 50);
+  const y = 12 + ((seed >>> 20) % 40);
+
+  return [
+    `radial-gradient(circle at ${x}% ${y}%, hsl(${glow} 92% 72%) 0%, transparent 58%)`,
+    `radial-gradient(circle at ${100 - x}% ${105 - y}%, hsl(${shade} 80% 38%) 0%, transparent 62%)`,
+    `hsl(${base} 72% 52%)`,
+  ].join(", ");
 }
 
 function initials(name: string): string {
@@ -30,7 +48,7 @@ type Props = {
  */
 export function Avatar({ user, size = 40, className = "" }: Props) {
   const shape = user.is_ai ? "rounded-ai" : "rounded-full";
-  const style = { width: size, height: size, fontSize: Math.round(size * 0.38) };
+  const box: CSSProperties = { width: size, height: size };
 
   if (user.avatar_url) {
     return (
@@ -43,7 +61,7 @@ export function Avatar({ user, size = 40, className = "" }: Props) {
         height={size}
         loading="lazy"
         decoding="async"
-        style={style}
+        style={box}
         className={`${shape} shrink-0 bg-surface-2 object-cover ${className}`}
       />
     );
@@ -52,8 +70,13 @@ export function Avatar({ user, size = 40, className = "" }: Props) {
   return (
     <span
       aria-hidden="true"
-      style={{ ...style, background: user.is_ai ? AI_COLOUR : colourFor(user.username) }}
-      className={`${shape} inline-flex shrink-0 select-none items-center justify-center font-semibold text-white ${className}`}
+      style={{
+        ...box,
+        fontSize: Math.round(size * 0.36),
+        background: generatedArt(user.username, user.is_ai),
+        textShadow: "0 1px 2px rgb(0 0 0 / 0.25)",
+      }}
+      className={`${shape} inline-flex shrink-0 select-none items-center justify-center font-semibold tracking-wide text-white ${className}`}
     >
       {initials(user.name)}
     </span>

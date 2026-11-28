@@ -17,6 +17,7 @@ class FeedController extends Controller
      *   tab=for-you    every account, newest first (ranking comes in a later milestone)
      *   tab=following  the viewer and the accounts they follow
      *   people_only=1  hide posts written or reposted by AI accounts
+     *   after_id=N     only posts newer than post N (for live refresh)
      */
     public function index(Request $request): AnonymousResourceCollection
     {
@@ -46,6 +47,14 @@ class FeedController extends Controller
                             DB::table('posts as originals')->select('id')->where('originals.is_ai', false)
                         );
                 });
+        }
+
+        // Live refresh: only posts newer than the newest one the client has.
+        if ($request->filled('after_id')) {
+            return PostResource::collection(
+                $query->where('posts.id', '>', (int) $request->query('after_id'))
+                    ->orderByDesc('posts.id')->limit(20)->get()
+            );
         }
 
         return PostResource::collection($query->orderByDesc('posts.id')->cursorPaginate(20));

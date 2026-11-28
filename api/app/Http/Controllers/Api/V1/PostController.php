@@ -4,8 +4,9 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\PostResource;
-use App\Models\Hashtag;
 use App\Models\Post;
+use App\Social\Engagement;
+use App\Social\PostPublisher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -14,6 +15,8 @@ use Illuminate\Validation\Rule;
 
 class PostController extends Controller
 {
+    public function __construct(private PostPublisher $publisher, private Engagement $engagement) {}
+
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -45,28 +48,7 @@ class PostController extends Controller
             }
         }
 
-        $post = DB::transaction(function () use ($viewer, $body, $parent, $data) {
-            $post = Post::create([
-                'user_id' => $viewer->id,
-                'body' => $body,
-                'reply_to_id' => $parent?->id,
-                'root_id' => $parent ? ($parent->root_id ?? $parent->id) : null,
-                'reply_policy' => $data['reply_policy'] ?? 'everyone',
-            ]);
-
-            $tags = Post::extractHashtags($body);
-            if ($tags) {
-                Hashtag::query()->insertOrIgnore(array_map(fn ($tag) => ['tag' => $tag], $tags));
-                $post->hashtags()->attach(Hashtag::query()->whereIn('tag', $tags)->pluck('id'));
-            }
-
-            DB::table('users')->where('id', $viewer->id)->increment('posts_count');
-            if ($parent) {
-                DB::table('posts')->where('id', $parent->id)->increment('replies_count');
-            }
-
-            return $post;
-        });
+        $post = $this->publisher->publish($viewer, $body, $parent, $data['reply_policy'] ?? 'everyone');
 
         return (new PostResource($this->find($request, $post->id)))
             ->response()->setStatusCode(201);
@@ -134,18 +116,7 @@ class PostController extends Controller
     public function like(Request $request, int $id): JsonResponse
     {
         $post = $this->target($id);
-
-        DB::transaction(function () use ($request, $post) {
-            $inserted = DB::table('likes')->insertOrIgnore([
-                'user_id' => $request->user()->id,
-                'post_id' => $post->id,
-                'created_at' => now(),
-            ]);
-
-            if ($inserted) {
-                DB::table('posts')->where('id', $post->id)->increment('likes_count');
-            }
-        });
+        $this->engagement->like($request->user(), $post);
 
         return response()->json(['liked' => true, 'likes_count' => (int) $post->fresh()->likes_count]);
     }
@@ -153,18 +124,7 @@ class PostController extends Controller
     public function unlike(Request $request, int $id): JsonResponse
     {
         $post = $this->target($id);
-
-        DB::transaction(function () use ($request, $post) {
-            $deleted = DB::table('likes')
-                ->where('user_id', $request->user()->id)
-                ->where('post_id', $post->id)
-                ->delete();
-
-            if ($deleted) {
-                DB::table('posts')->where('id', $post->id)
-                    ->update(['likes_count' => DB::raw('GREATEST(likes_count - 1, 0)')]);
-            }
-        });
+        $this->engagement->unlike($request->user(), $post);
 
         return response()->json(['liked' => false, 'likes_count' => (int) $post->fresh()->likes_count]);
     }
@@ -172,19 +132,7 @@ class PostController extends Controller
     public function repost(Request $request, int $id): JsonResponse
     {
         $post = $this->target($id);
-        $viewer = $request->user();
-
-        DB::transaction(function () use ($viewer, $post) {
-            $exists = Post::query()
-                ->where('user_id', $viewer->id)
-                ->where('repost_of_id', $post->id)
-                ->exists();
-
-            if (! $exists) {
-                Post::create(['user_id' => $viewer->id, 'repost_of_id' => $post->id]);
-                DB::table('posts')->where('id', $post->id)->increment('reposts_count');
-            }
-        });
+        $this->engagement->repost($request->user(), $post);
 
         return response()->json(['reposted' => true, 'reposts_count' => (int) $post->fresh()->reposts_count]);
     }
@@ -192,18 +140,7 @@ class PostController extends Controller
     public function undoRepost(Request $request, int $id): JsonResponse
     {
         $post = $this->target($id);
-
-        DB::transaction(function () use ($request, $post) {
-            $deleted = Post::query()
-                ->where('user_id', $request->user()->id)
-                ->where('repost_of_id', $post->id)
-                ->forceDelete();
-
-            if ($deleted) {
-                DB::table('posts')->where('id', $post->id)
-                    ->update(['reposts_count' => DB::raw('GREATEST(reposts_count - 1, 0)')]);
-            }
-        });
+        $this->engagement->undoRepost($request->user(), $post);
 
         return response()->json(['reposted' => false, 'reposts_count' => (int) $post->fresh()->reposts_count]);
     }

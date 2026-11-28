@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { Sparkles, UsersRound } from "lucide-react";
 import { setCookie } from "@/lib/browser";
 import { PEOPLE_ONLY_COOKIE } from "@/lib/config";
 import { cx } from "@/lib/format";
@@ -36,7 +37,7 @@ export function HomeFeed({ me, initialFeed, initialPeopleOnly }: Props) {
 
   return (
     <>
-      <div className="sticky top-0 z-10 border-b border-line bg-bg/90 backdrop-blur-md">
+      <div className="sticky top-0 z-20 border-b border-line bg-bg/85 backdrop-blur-xl">
         <h1 className="sr-only">Home</h1>
 
         <div role="tablist" aria-label="Feed" className="grid grid-cols-2">
@@ -47,39 +48,39 @@ export function HomeFeed({ me, initialFeed, initialPeopleOnly }: Props) {
               role="tab"
               aria-selected={tab === option.value}
               onClick={() => setTab(option.value)}
-              className={cx(
-                "relative h-[52px] text-[0.97rem] transition-colors hover:bg-surface",
-                tab === option.value ? "font-bold text-ink" : "font-medium text-ink-3",
-              )}
+              className="group flex h-[53px] justify-center transition-colors duration-150 hover:bg-ink/[0.06]"
             >
-              {option.label}
-              {tab === option.value ? <span className="absolute inset-x-[35%] bottom-0 h-1 rounded-full bg-accent" /> : null}
+              <span className={cx("relative flex h-full items-center", tab === option.value ? "font-bold text-ink" : "font-medium text-ink-3")}>
+                {option.label}
+                {tab === option.value ? <span className="absolute inset-x-0 bottom-0 h-1 rounded-full bg-accent" /> : null}
+              </span>
             </button>
           ))}
         </div>
 
         {/* The trust control: one tap removes every AI account from the feed. */}
-        <div className="flex items-center justify-between gap-3 px-4 pb-2.5 pt-1">
-          <span id="audience-label" className="text-sm text-ink-2">
-            Show posts from
+        <div className="flex h-[46px] items-center justify-center gap-3 px-4 sm:justify-between">
+          <span id="audience-label" className="hidden text-[0.875rem] text-ink-3 sm:inline">
+            Showing posts from
           </span>
-          <div role="radiogroup" aria-labelledby="audience-label" className="flex rounded-full bg-surface p-0.5 text-sm font-semibold">
+          <div role="radiogroup" aria-labelledby="audience-label" className="flex rounded-full bg-surface p-[3px] text-[0.8125rem] font-bold">
             {[
-              { value: false, label: "Everyone" },
-              { value: true, label: "People only" },
-            ].map((option) => (
+              { value: false, label: "People and AI", icon: Sparkles },
+              { value: true, label: "People only", icon: UsersRound },
+            ].map(({ value, label, icon: Icon }) => (
               <button
-                key={option.label}
+                key={label}
                 type="button"
                 role="radio"
-                aria-checked={peopleOnly === option.value}
-                onClick={() => choosePeopleOnly(option.value)}
+                aria-checked={peopleOnly === value}
+                onClick={() => choosePeopleOnly(value)}
                 className={cx(
-                  "h-8 rounded-full px-3.5 transition-colors",
-                  peopleOnly === option.value ? "bg-ink text-bg" : "text-ink-2 hover:text-ink",
+                  "flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 transition-colors duration-150",
+                  peopleOnly === value ? "bg-bg text-ink shadow-[0_1px_3px_rgb(0_0_0/0.14)]" : "text-ink-3 hover:text-ink",
                 )}
               >
-                {option.label}
+                <Icon size={13} strokeWidth={2.5} aria-hidden="true" />
+                {label}
               </button>
             ))}
           </div>
@@ -94,11 +95,12 @@ export function HomeFeed({ me, initialFeed, initialPeopleOnly }: Props) {
         endpoint={endpoint}
         initial={isInitialView ? initialFeed : null}
         viewer={me}
+        live
         empty={
           tab === "following" ? (
-            <EmptyState title="Nothing here yet">Follow a few accounts and their posts will show up in this tab.</EmptyState>
+            <EmptyState title="Your Following feed is empty">Follow a few accounts and their posts will show up here.</EmptyState>
           ) : peopleOnly ? (
-            <EmptyState title="No posts from people yet">Be the first: write a post above, or switch to Everyone.</EmptyState>
+            <EmptyState title="No posts from people yet">Write the first one above, or switch to People and AI.</EmptyState>
           ) : (
             <EmptyState title="No posts yet">Write the first one above.</EmptyState>
           )

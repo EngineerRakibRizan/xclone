@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Heart, Link2, MessageCircle, MoreHorizontal, Repeat2, Trash2 } from "lucide-react";
+import { Heart, Link2, MessageCircle, MoreHorizontal, Repeat2, Share, Trash2, type LucideIcon } from "lucide-react";
 import { x, RequestError } from "@/lib/client";
 import { count, cx, fullDate, timeAgo } from "@/lib/format";
 import type { Post, User } from "@/lib/types";
 import { AiBadge } from "./ai-badge";
 import { Avatar } from "./avatar";
+import { EventCard } from "./event-card";
 import { RichText } from "./rich-text";
 
 type Props = {
@@ -18,10 +19,62 @@ type Props = {
   focused?: boolean;
   /** Draw a connector down to the next post in a reply chain. */
   connected?: boolean;
+  /** Fade in: used for posts that arrive while the page is open. */
+  fresh?: boolean;
   onDeleted?: (id: number) => void;
 };
 
-export function PostCard({ post: row, viewer, focused = false, connected = false, onDeleted }: Props) {
+type Tone = "link" | "repost" | "like";
+
+const TONES: Record<Tone, { text: string; hover: string; halo: string }> = {
+  link: { text: "text-link", hover: "hover:text-link", halo: "group-hover:bg-link/10" },
+  repost: { text: "text-repost", hover: "hover:text-repost", halo: "group-hover:bg-repost/10" },
+  like: { text: "text-like", hover: "hover:text-like", halo: "group-hover:bg-like/10" },
+};
+
+function Action({
+  icon: Icon,
+  tone,
+  active = false,
+  value,
+  label,
+  onClick,
+  href,
+  iconClass,
+  onIconAnimationEnd,
+}: {
+  icon: LucideIcon;
+  tone: Tone;
+  active?: boolean;
+  value?: number;
+  label: string;
+  onClick?: () => void;
+  href?: string;
+  iconClass?: string;
+  onIconAnimationEnd?: () => void;
+}) {
+  const className = cx("group -ml-2 flex items-center text-ink-3 transition-colors", TONES[tone].hover, active && TONES[tone].text);
+  const inner = (
+    <>
+      <span className={cx("flex size-[34px] items-center justify-center rounded-full transition-colors", TONES[tone].halo)}>
+        <Icon size={18} strokeWidth={1.9} aria-hidden="true" fill={active && tone === "like" ? "currentColor" : "none"} className={iconClass} onAnimationEnd={onIconAnimationEnd} />
+      </span>
+      <span className="min-w-[2ch] pl-0.5 text-[0.8125rem] tabular-nums">{value ? count(value) : ""}</span>
+    </>
+  );
+
+  return href ? (
+    <Link href={href} aria-label={label} className={className}>
+      {inner}
+    </Link>
+  ) : (
+    <button type="button" onClick={onClick} aria-label={label} aria-pressed={tone === "link" ? undefined : active} className={className}>
+      {inner}
+    </button>
+  );
+}
+
+export function PostCard({ post: row, viewer, focused = false, connected = false, fresh = false, onDeleted }: Props) {
   const router = useRouter();
 
   // A repost row shows the original post, with a line saying who reposted it.
@@ -121,18 +174,125 @@ export function PostCard({ post: row, viewer, focused = false, connected = false
     router.push(href);
   }
 
+  const authorLine = (
+    <>
+      <span className="flex min-w-0 items-center gap-1">
+        <Link href={`/u/${post.author.username}`} className="truncate font-bold text-ink hover:underline">
+          {post.author.name}
+        </Link>
+        {post.author.is_ai ? <AiBadge /> : null}
+      </span>
+      <span className="flex min-w-0 items-baseline gap-1 text-ink-3">
+        <Link href={`/u/${post.author.username}`} className="truncate" tabIndex={-1}>
+          @{post.author.username}
+        </Link>
+        {!focused ? (
+          <>
+            <span aria-hidden="true">·</span>
+            <Link href={href} className="shrink-0 hover:underline" title={fullDate(post.created_at)}>
+              <time dateTime={post.created_at} suppressHydrationWarning>
+                {timeAgo(post.created_at)}
+              </time>
+            </Link>
+          </>
+        ) : null}
+      </span>
+    </>
+  );
+
+  const menu = (
+    <div className="relative -mr-2 -mt-1.5 shrink-0" ref={menuRef}>
+      <button
+        type="button"
+        aria-label="Post options"
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
+        onClick={() => setMenuOpen((open) => !open)}
+        className="flex size-[34px] items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-link/10 hover:text-link"
+      >
+        <MoreHorizontal size={18} />
+      </button>
+      {menuOpen ? (
+        <div role="menu" className="absolute right-0 top-8 z-20 w-56 overflow-hidden rounded-2xl bg-bg py-1 shadow-pop">
+          <button role="menuitem" type="button" onClick={copyLink} className="flex w-full items-center gap-3 px-4 py-3 text-left font-semibold hover:bg-surface">
+            <Link2 size={18} aria-hidden="true" /> Copy link
+          </button>
+          {isOwn ? (
+            <button role="menuitem" type="button" onClick={remove} className="flex w-full items-center gap-3 px-4 py-3 text-left font-semibold text-danger hover:bg-danger-soft">
+              <Trash2 size={18} aria-hidden="true" /> Delete post
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+
+  const actions = (
+    <footer className={cx("flex items-center justify-between", focused ? "px-2 py-1" : "mt-1 max-w-[440px]")}>
+      <Action icon={MessageCircle} tone="link" value={post.replies_count} label={`${post.replies_count} replies. Reply`} href={href} />
+      <Action icon={Repeat2} tone="repost" active={reposted} value={reposts} label={reposted ? "Undo repost" : "Repost"} onClick={toggleRepost} />
+      <Action
+        icon={Heart}
+        tone="like"
+        active={liked}
+        value={likes}
+        label={liked ? "Unlike" : "Like"}
+        onClick={toggleLike}
+        iconClass={justLiked ? "like-pop" : undefined}
+        onIconAnimationEnd={() => setJustLiked(false)}
+      />
+      <Action icon={Share} tone="link" label="Copy link to post" onClick={copyLink} />
+    </footer>
+  );
+
+  const status = notice ? (
+    <p role="status" className="pb-2 text-[0.8125rem] text-ink-2">
+      {notice}
+    </p>
+  ) : null;
+
+  if (focused) {
+    return (
+      <article className="px-4 pt-3">
+        <div className="flex items-center gap-3">
+          <Link href={`/u/${post.author.username}`} aria-label={`${post.author.name}'s profile`}>
+            <Avatar user={post.author} size={44} />
+          </Link>
+          <div className="flex min-w-0 flex-1 flex-col leading-tight">{authorLine}</div>
+          {menu}
+        </div>
+
+        <p className="mt-3 whitespace-pre-wrap break-words text-[1.25rem] leading-[1.35] text-ink">
+          <RichText text={post.body ?? ""} />
+        </p>
+
+        {post.event ? <EventCard event={post.event} /> : null}
+
+        <p className="mt-3.5 border-b border-line pb-3.5 text-ink-3">
+          <time dateTime={post.created_at} suppressHydrationWarning>
+            {fullDate(post.created_at)}
+          </time>
+          {post.is_ai ? <span className="block text-[0.875rem]">This post was written by AI, not a person.</span> : null}
+        </p>
+
+        <div className="border-b border-line">{actions}</div>
+        {status}
+      </article>
+    );
+  }
+
   return (
     <article
       onClick={openThread}
       className={cx(
-        "relative px-4 pt-3 transition-colors",
+        "relative cursor-pointer px-4 pt-3 transition-colors duration-150 hover:bg-ink/[0.025]",
         !connected && "border-b border-line",
-        !focused && "cursor-pointer hover:bg-surface/60",
+        fresh && "arrive",
       )}
     >
       {repostedBy ? (
-        <p className="mb-1 flex items-center gap-2 pl-7 text-sm font-medium text-ink-3">
-          <Repeat2 size={15} aria-hidden="true" />
+        <p className="mb-1 flex items-center gap-2 pl-6 text-[0.8125rem] font-bold text-ink-3">
+          <Repeat2 size={15} strokeWidth={2.2} aria-hidden="true" />
           <Link href={`/u/${repostedBy.username}`} className="hover:underline">
             {repostedBy.id === viewer.id ? "You" : repostedBy.name} reposted
           </Link>
@@ -143,65 +303,22 @@ export function PostCard({ post: row, viewer, focused = false, connected = false
       <div className="flex gap-3">
         <div className="flex flex-col items-center">
           <Link href={`/u/${post.author.username}`} aria-label={`${post.author.name}'s profile`}>
-            <Avatar user={post.author} size={focused ? 46 : 42} />
+            <Avatar user={post.author} size={40} />
           </Link>
           {connected ? <span className="mt-1 w-0.5 grow rounded bg-line" aria-hidden="true" /> : null}
         </div>
 
-        <div className="min-w-0 flex-1 pb-2">
+        <div className="min-w-0 flex-1 pb-1.5">
           <header className="flex items-start gap-2">
-            <div className={cx("flex min-w-0 flex-1 items-baseline gap-x-1.5", focused ? "flex-col" : "flex-wrap")}>
-              <span className="flex min-w-0 items-center gap-1.5">
-                <Link href={`/u/${post.author.username}`} className="truncate font-semibold text-ink hover:underline">
-                  {post.author.name}
-                </Link>
-                {post.author.is_ai ? <AiBadge /> : null}
-              </span>
-              <span className="flex min-w-0 items-baseline gap-1.5 text-ink-3">
-                <Link href={`/u/${post.author.username}`} className="truncate" tabIndex={-1}>
-                  @{post.author.username}
-                </Link>
-                {!focused ? (
-                  <Link href={href} className="shrink-0 hover:underline" title={fullDate(post.created_at)}>
-                    <time dateTime={post.created_at} suppressHydrationWarning>
-                      {timeAgo(post.created_at)}
-                    </time>
-                  </Link>
-                ) : null}
-              </span>
-            </div>
-
-            <div className="relative -mr-2 -mt-1" ref={menuRef}>
-              <button
-                type="button"
-                aria-label="Post options"
-                aria-haspopup="menu"
-                aria-expanded={menuOpen}
-                onClick={() => setMenuOpen((open) => !open)}
-                className="flex size-9 items-center justify-center rounded-full text-ink-3 hover:bg-surface-2 hover:text-ink"
-              >
-                <MoreHorizontal size={18} />
-              </button>
-              {menuOpen ? (
-                <div role="menu" className="absolute right-0 top-9 z-20 w-48 overflow-hidden rounded-xl border border-line bg-bg py-1 shadow-pop">
-                  <button role="menuitem" type="button" onClick={copyLink} className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-surface">
-                    <Link2 size={17} aria-hidden="true" /> Copy link
-                  </button>
-                  {isOwn ? (
-                    <button role="menuitem" type="button" onClick={remove} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-danger hover:bg-danger-soft">
-                      <Trash2 size={17} aria-hidden="true" /> Delete post
-                    </button>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
+            <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5">{authorLine}</div>
+            {menu}
           </header>
 
-          {post.reply_to_id && !focused ? (
-            <p className="text-sm text-ink-3">
+          {post.reply_to_id ? (
+            <p className="text-ink-3">
               Replying to{" "}
               {post.reply_to_username ? (
-                <Link href={`/u/${post.reply_to_username}`} className="text-ink-2 hover:underline">
+                <Link href={`/u/${post.reply_to_username}`} className="text-link hover:underline">
                   @{post.reply_to_username}
                 </Link>
               ) : (
@@ -210,67 +327,14 @@ export function PostCard({ post: row, viewer, focused = false, connected = false
             </p>
           ) : null}
 
-          <p className={cx("whitespace-pre-wrap break-words text-ink", focused ? "mt-3 text-[1.3rem] leading-snug" : "mt-0.5 text-[0.97rem]")}>
+          <p className="whitespace-pre-wrap break-words text-ink">
             <RichText text={post.body ?? ""} />
           </p>
 
-          {focused ? (
-            <p className="mt-3 border-b border-line pb-3 text-sm text-ink-3">
-              <time dateTime={post.created_at} suppressHydrationWarning>
-                {fullDate(post.created_at)}
-              </time>
-              {post.is_ai ? <span className="block">This post was written by AI, not a person.</span> : null}
-            </p>
-          ) : null}
+          {post.event ? <EventCard event={post.event} /> : null}
 
-          <footer className="-ml-2 mt-1 flex items-center gap-1 text-ink-3 sm:gap-6">
-            <Link
-              href={href}
-              aria-label={`${post.replies_count} replies. Reply`}
-              className="group flex items-center gap-1 rounded-full pr-2 text-sm hover:text-ink"
-            >
-              <span className="flex size-9 items-center justify-center rounded-full group-hover:bg-surface-2">
-                <MessageCircle size={18} aria-hidden="true" />
-              </span>
-              <span className="min-w-4 tabular-nums">{post.replies_count > 0 ? count(post.replies_count) : ""}</span>
-            </Link>
-
-            <button
-              type="button"
-              onClick={toggleRepost}
-              aria-pressed={reposted}
-              aria-label={reposted ? "Undo repost" : "Repost"}
-              className={cx("group flex items-center gap-1 rounded-full pr-2 text-sm hover:text-repost", reposted && "text-repost")}
-            >
-              <span className="flex size-9 items-center justify-center rounded-full group-hover:bg-surface-2">
-                <Repeat2 size={19} aria-hidden="true" />
-              </span>
-              <span className="min-w-4 text-left tabular-nums">{reposts > 0 ? count(reposts) : ""}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={toggleLike}
-              aria-pressed={liked}
-              aria-label={liked ? "Unlike" : "Like"}
-              className={cx("group flex items-center gap-1 rounded-full pr-2 text-sm hover:text-like", liked && "text-like")}
-            >
-              <span className="flex size-9 items-center justify-center rounded-full group-hover:bg-surface-2">
-                <Heart
-                  size={18}
-                  aria-hidden="true"
-                  fill={liked ? "currentColor" : "none"}
-                  className={justLiked ? "like-pop" : undefined}
-                  onAnimationEnd={() => setJustLiked(false)}
-                />
-              </span>
-              <span className="min-w-4 text-left tabular-nums">{likes > 0 ? count(likes) : ""}</span>
-            </button>
-
-            <span role="status" className="ml-auto pr-1 text-sm text-ink-2">
-              {notice}
-            </span>
-          </footer>
+          {actions}
+          {status}
         </div>
       </div>
     </article>

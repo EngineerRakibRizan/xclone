@@ -3,17 +3,17 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
-import { Compass, House, Settings, SquarePen, UserRound, type LucideIcon } from "lucide-react";
+import { Feather, House, Search, Settings, UserRound, type LucideIcon } from "lucide-react";
 import { cx } from "@/lib/format";
-import { Logo } from "./logo";
+import { LogoMark } from "./logo";
 import { buttonClass } from "./ui";
 
 type Item = { href: string; label: string; icon: LucideIcon; match: (path: string) => boolean };
 
 const ITEMS: Item[] = [
   { href: "/home", label: "Home", icon: House, match: (path) => path === "/home" },
-  { href: "/explore", label: "Explore", icon: Compass, match: (path) => path.startsWith("/explore") },
-  { href: "/profile", label: "Profile", icon: UserRound, match: (path) => path === "/profile" },
+  { href: "/explore", label: "Explore", icon: Search, match: (path) => path.startsWith("/explore") },
+  { href: "/profile", label: "Profile", icon: UserRound, match: (path) => path === "/profile" || path.startsWith("/u/") },
   { href: "/settings", label: "Settings", icon: Settings, match: (path) => path.startsWith("/settings") },
 ];
 
@@ -29,28 +29,20 @@ function Links({ layout, pathname }: { layout: Layout; pathname: string | null }
     const active = pathname !== null && match(pathname);
 
     return layout === "side" ? (
-      <Link
-        key={href}
-        href={href}
-        aria-current={active ? "page" : undefined}
-        aria-label={label}
-        className={cx(
-          "flex h-12 items-center gap-4 rounded-full px-3 text-[1.1rem] transition-colors hover:bg-surface xl:pr-6",
-          active ? "font-bold text-ink" : "text-ink-2",
-        )}
-      >
-        <Icon size={24} strokeWidth={active ? 2.4 : 1.9} aria-hidden="true" />
-        <span className="hidden xl:inline">{label}</span>
+      <Link key={href} href={href} aria-current={active ? "page" : undefined} aria-label={label} className="group flex py-1 xl:w-full">
+        <span
+          className={cx(
+            "flex h-[50px] items-center gap-5 rounded-full px-3 text-[1.25rem] text-ink transition-colors duration-150 group-hover:bg-ink/[0.07] xl:pr-7",
+            active ? "font-bold" : "font-normal",
+          )}
+        >
+          <Icon size={26} strokeWidth={active ? 2.5 : 1.75} aria-hidden="true" />
+          <span className="hidden xl:inline">{label}</span>
+        </span>
       </Link>
     ) : (
-      <Link
-        key={href}
-        href={href}
-        aria-current={active ? "page" : undefined}
-        className={cx("flex h-14 flex-col items-center justify-center gap-0.5 text-[0.68rem]", active ? "font-bold text-ink" : "text-ink-3")}
-      >
-        <Icon size={22} strokeWidth={active ? 2.4 : 1.9} aria-hidden="true" />
-        {label}
+      <Link key={href} href={href} aria-current={active ? "page" : undefined} aria-label={label} className="flex h-[52px] items-center justify-center text-ink">
+        <Icon size={26} strokeWidth={active ? 2.5 : 1.75} aria-hidden="true" />
       </Link>
     );
   });
@@ -71,24 +63,19 @@ function NavLinks({ layout }: { layout: Layout }) {
 /** Left column on desktop. Collapses to icons on medium screens. */
 export function SideNav({ account }: { account: React.ReactNode }) {
   return (
-    <nav aria-label="Main" className="flex h-full flex-col gap-1 px-2 py-3 xl:px-3">
-      <Link href="/home" className="mb-2 flex h-12 items-center rounded-full px-3" aria-label="Home">
-        <span className="xl:hidden">
-          <Logo wordmark={false} size={30} />
-        </span>
-        <span className="hidden xl:inline-flex">
-          <Logo size={30} />
-        </span>
+    <nav aria-label="Main" className="flex h-full flex-col items-center px-2 pb-3 pt-1 xl:items-start">
+      <Link href="/home" aria-label="Home" className="mb-1 flex size-[50px] items-center justify-center rounded-full transition-colors hover:bg-ink/[0.07]">
+        <LogoMark size={32} />
       </Link>
 
       <NavLinks layout="side" />
 
-      <Link href="/home#compose" className={cx(buttonClass("primary", "lg"), "mt-3 !px-0 xl:!px-6")} aria-label="Write a post">
-        <SquarePen size={20} className="xl:hidden" aria-hidden="true" />
+      <Link href="/home#compose" aria-label="Write a post" className={cx(buttonClass("primary", "lg"), "mt-4 !size-[50px] !px-0 xl:!h-[52px] xl:!w-[90%]")}>
+        <Feather size={22} className="xl:hidden" aria-hidden="true" />
         <span className="hidden xl:inline">Post</span>
       </Link>
 
-      <div className="mt-auto">{account}</div>
+      <div className="mt-auto w-full">{account}</div>
     </nav>
   );
 }
@@ -96,7 +83,7 @@ export function SideNav({ account }: { account: React.ReactNode }) {
 /** Bottom bar on phones. */
 export function BottomNav() {
   return (
-    <nav aria-label="Main" className="grid grid-cols-4 border-t border-line bg-bg pb-[env(safe-area-inset-bottom)]">
+    <nav aria-label="Main" className="grid grid-cols-4 border-t border-line bg-bg/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl">
       <NavLinks layout="bottom" />
     </nav>
   );
