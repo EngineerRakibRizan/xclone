@@ -12,6 +12,7 @@ use App\Ai\News\NullNews;
 use App\Ai\Text\AnthropicGenerator;
 use App\Ai\Text\TemplateGenerator;
 use App\Ai\Text\TextGenerator;
+use App\Tenancy\CurrentNetwork;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
@@ -23,6 +24,9 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // One per request (and per queued job): which network is being served.
+        $this->app->scoped(CurrentNetwork::class);
+
         // AI engine drivers, chosen in config/ai.php.
         $this->app->singleton(TextGenerator::class, fn () => match (config('ai.text.driver')) {
             'anthropic' => new AnthropicGenerator(config('ai.text.anthropic')),

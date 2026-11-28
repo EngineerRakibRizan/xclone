@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 import { Feather, House, Search, Settings, UserRound, type LucideIcon } from "lucide-react";
 import { cx } from "@/lib/format";
-import { LogoMark } from "./logo";
+import { BrandLogo } from "./brand";
 import { buttonClass } from "./ui";
 
 type Item = { href: string; label: string; icon: LucideIcon; match: (path: string) => boolean };
@@ -65,7 +65,7 @@ export function SideNav({ account }: { account: React.ReactNode }) {
   return (
     <nav aria-label="Main" className="flex h-full flex-col items-center px-2 pb-3 pt-1 xl:items-start">
       <Link href="/home" aria-label="Home" className="mb-1 flex size-[50px] items-center justify-center rounded-full transition-colors hover:bg-ink/[0.07]">
-        <LogoMark size={32} />
+        <BrandLogo size={32} wordmark={false} />
       </Link>
 
       <NavLinks layout="side" />

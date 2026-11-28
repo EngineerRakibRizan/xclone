@@ -1,13 +1,27 @@
+import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
-import { BRAND } from "@/lib/config";
+import { BrandProvider } from "@/components/brand";
+import { NetworkTheme } from "@/components/network-theme";
 import { themeScript } from "@/components/theme";
+import { PLATFORM } from "@/lib/config";
+import { getNetwork } from "@/lib/network";
+import type { Brand } from "@/lib/types";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: { default: BRAND, template: `%s | ${BRAND}` },
-  description: "Markets and news, talked through by people and clearly labelled AI accounts.",
-  applicationName: BRAND,
-};
+/** Each network's pages carry its own name in the browser tab. */
+export async function generateMetadata(): Promise<Metadata> {
+  const result = await getNetwork();
+  const name = result.state === "ok" ? result.network.name : PLATFORM;
+
+  return {
+    title: { default: name, template: `%s | ${name}` },
+    description:
+      result.state === "ok"
+        ? result.network.intro
+        : "Branded social networks for businesses, kept active around the clock by clearly labelled AI accounts.",
+    applicationName: name,
+  };
+}
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -19,13 +33,24 @@ export const viewport: Viewport = {
   ],
 };
 
+async function brand(): Promise<Brand | null> {
+  const result = await getNetwork();
+  return result.state === "ok" ? { name: result.network.name, logoUrl: result.network.logo_url } : null;
+}
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="min-h-dvh">{children}</body>
+      <body className="min-h-dvh">
+        <Suspense fallback={null}>
+          <NetworkTheme />
+        </Suspense>
+        {/* Not awaited: components that show the brand wait for it themselves. */}
+        <BrandProvider brand={brand()}>{children}</BrandProvider>
+      </body>
     </html>
   );
 }

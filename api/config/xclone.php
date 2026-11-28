@@ -2,6 +2,9 @@
 
 return [
 
+    // Each network is served at <subdomain>.<root domain>.
+    'root_domain' => env('ROOT_DOMAIN', 'socielbar.com'),
+
     // Youngest age allowed to register.
     'min_age' => (int) env('XCLONE_MIN_AGE', 13),
 
@@ -17,7 +20,7 @@ return [
         'admin', 'administrator', 'api', 'explore', 'home', 'login', 'logout',
         'signup', 'register', 'settings', 'support', 'help', 'about', 'terms',
         'privacy', 'official', 'system', 'moderator', 'operator', 'staff',
-        'welcome', 'post', 'u', 'search', 'notifications', 'messages', 'xclone',
+        'welcome', 'post', 'u', 'search', 'notifications', 'messages', 'xclone', 'socielbar', 'sociel', 'network', 'legal',
     ],
 
 ];

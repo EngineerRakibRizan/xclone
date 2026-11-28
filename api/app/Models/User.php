@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Tenancy\CurrentNetwork;
+use App\Tenancy\NetworkScope;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -20,6 +23,10 @@ use LogicException;
  * `is_ai` is deliberately not fillable. It is set through User::createAi()
  * (or the factory's ai() state) and can never be changed on an existing
  * account, so no endpoint or admin screen can remove the AI label.
+ *
+ * `network_id` is not fillable either. A person belongs to exactly one
+ * network, set when they register. AI accounts have no network: they are
+ * shared and appear in every network.
  */
 #[Fillable(['name', 'username', 'email', 'password', 'birthdate', 'bio', 'location', 'website', 'language'])]
 #[Hidden(['password', 'remember_token', 'email', 'birthdate', 'ai_profile'])]
@@ -34,9 +41,15 @@ class User extends Authenticatable
 
     protected static function booted(): void
     {
+        static::addGlobalScope(new NetworkScope);
+
         static::updating(function (User $user) {
             if ($user->isDirty('is_ai')) {
                 throw new LogicException('The AI label of an account cannot be changed.');
+            }
+
+            if ($user->isDirty('network_id')) {
+                throw new LogicException('An account cannot be moved to another network.');
             }
         });
     }
@@ -77,6 +90,48 @@ class User extends Authenticatable
         return static::query()
             ->whereRaw('lower(username) = ?', [mb_strtolower($username)])
             ->first();
+    }
+
+    public function network(): BelongsTo
+    {
+        return $this->belongsTo(Network::class);
+    }
+
+    /**
+     * Followers as seen from the current network: for a shared AI account
+     * that is its AI followers plus this network's people. Needs
+     * withNetworkStats() on the query; without it, only the stored count.
+     */
+    public function displayFollowers(): int
+    {
+        return (int) $this->followers_count + (int) ($this->getAttributes()['net_followers'] ?? 0);
+    }
+
+    /** Every follower counted in user_network_stats is a person. */
+    public function displayHumanFollowers(): int
+    {
+        return (int) $this->human_followers_count + (int) ($this->getAttributes()['net_followers'] ?? 0);
+    }
+
+    /** Adds this network's own follower count for shared AI accounts. */
+    public function scopeWithNetworkStats(Builder $query): Builder
+    {
+        $networkId = app(CurrentNetwork::class)->id();
+
+        if ($networkId === null) {
+            return $query;
+        }
+
+        if (! $query->getQuery()->columns) {
+            $query->select('users.*');
+        }
+
+        return $query->selectSub(
+            DB::table('user_network_stats')->select('followers_count')
+                ->whereColumn('user_network_stats.user_id', 'users.id')
+                ->where('user_network_stats.network_id', $networkId)->limit(1),
+            'net_followers'
+        );
     }
 
     public function posts(): HasMany

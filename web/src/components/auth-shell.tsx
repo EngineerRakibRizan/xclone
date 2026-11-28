@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Logo } from "./logo";
+import { BrandLogo } from "./brand";
 
 /** Centered single-column frame for sign-in, sign-up and onboarding. */
 export function AuthShell({ title, lead, children, footer, wide = false }: { title: string; lead?: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
@@ -8,7 +8,7 @@ export function AuthShell({ title, lead, children, footer, wide = false }: { tit
     <div className="mx-auto flex min-h-dvh w-full flex-col px-5 pb-10" style={{ maxWidth: wide ? 600 : 440 }}>
       <header className="flex h-16 items-center">
         <Link href="/" aria-label="Start page">
-          <Logo />
+          <BrandLogo />
         </Link>
       </header>
 

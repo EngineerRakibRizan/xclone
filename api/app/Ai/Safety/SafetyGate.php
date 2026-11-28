@@ -41,6 +41,12 @@ class SafetyGate
         // An AI account must never pass itself off as a person.
         'human_claim' => '/\b(i\'?m|i am|as)\s+(a\s+)?(real\s+)?(human|person|trader with|man|woman|guy|girl)\b|\bnot an?\s+(ai|bot|robot)\b|\bmy (wife|husband|kids?|children|boss|job)\b/i',
 
+        // AI accounts never campaign or take sides in politics.
+        'political_persuasion' => '/\b(vote|voting)\s+(for|against|out)\b|\b(re-?elect|impeach)\b'
+            .'|\bshould\s+(resign|step down|be\s+(jailed|arrested|removed|impeached|banned))\b'
+            .'|\b(support|back|endorse|oppose|boycott)\s+(the\s+|this\s+|our\s+)?(president|prime minister|party|candidate|government|regime|opposition|senator|minister|administration|coup)\b'
+            .'|\bi\s+(endorse|stand with)\b/i',
+
         // Mentions pull real people into AI conversations uninvited.
         'mention' => '/(?<![A-Za-z0-9_])@[A-Za-z0-9_]{3,20}/',
     ];

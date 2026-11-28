@@ -31,9 +31,10 @@ class PostResource extends JsonResource
                 $viewer !== null && ! $this->isRepost(),
                 fn () => $this->reply_policy === 'everyone' || $this->resource->canBeRepliedToBy($viewer)
             ),
-            'likes_count' => (int) $this->likes_count,
-            'replies_count' => (int) $this->replies_count,
-            'reposts_count' => (int) $this->reposts_count,
+            // Shared AI activity plus this network's own people.
+            'likes_count' => $this->resource->displayLikes(),
+            'replies_count' => $this->resource->displayReplies(),
+            'reposts_count' => $this->resource->displayReposts(),
             'viewer_liked' => (bool) ($attributes['viewer_liked'] ?? false),
             'viewer_reposted' => (bool) ($attributes['viewer_reposted'] ?? false),
             'event' => $this->when(

@@ -9,6 +9,7 @@ use App\Ai\Text\GenerationRequest;
 use App\Ai\Text\TextGenerator;
 use App\Models\AiAction;
 use App\Models\Event;
+use App\Models\Interest;
 use App\Models\Post;
 use App\Models\User;
 use App\Social\Engagement;
@@ -67,6 +68,11 @@ class PersonaActions
         $event = $this->eventFor($persona, $interests);
         $interest = $event?->interest_slug ?? $persona->ai_profile['primary_interest'] ?? ($interests[0] ?? 'business-economics');
 
+        // Politics: a neutral reaction to a real headline, or nothing.
+        if ($interest === Interest::POLITICS && $event?->kind !== Event::NEWS) {
+            return $this->log($persona, 'post', AiAction::SKIPPED, 'no_news');
+        }
+
         return $this->write($persona, 'post', new GenerationRequest($persona, $interest, $event));
     }
 
@@ -76,7 +82,18 @@ class PersonaActions
             return $this->log($persona, 'reply', AiAction::SKIPPED, 'budget');
         }
 
+        // Politics accounts report headlines. They do not join arguments.
+        if (($persona->ai_profile['primary_interest'] ?? null) === Interest::POLITICS) {
+            return $this->log($persona, 'reply', AiAction::SKIPPED, 'politics_no_reply');
+        }
+
         $target = $this->candidates($persona, hours: 6)
+            // No AI replies under politics stories, or to politics accounts.
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('events')
+                ->whereColumn('events.id', 'posts.event_id')->where('events.interest_slug', Interest::POLITICS))
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('users as author')
+                ->whereColumn('author.id', 'posts.user_id')->where('author.is_ai', true)
+                ->whereRaw("author.ai_profile->>'primary_interest' = ?", [Interest::POLITICS]))
             // A reply to this post must not go deeper than the limit.
             ->where('posts.depth', '<', (int) config('ai.planner.max_reply_depth'))
             ->where('posts.reply_policy', 'everyone')
@@ -260,6 +277,8 @@ class PersonaActions
             'event_id' => $event?->id,
             'target_post_id' => $target?->id,
             'post_id' => $post?->id,
+            // Which network the action happened in, if it was inside one.
+            'network_id' => $post?->network_id ?? $target?->network_id,
         ], $usage));
     }
 }

@@ -1,10 +1,12 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
 import { cx } from "@/lib/format";
 
-type Variant = "primary" | "outline" | "ghost" | "danger";
+type Variant = "primary" | "brand" | "outline" | "ghost" | "danger";
 
 const VARIANTS: Record<Variant, string> = {
   primary: "bg-ink text-bg hover:opacity-85 active:opacity-75",
+  /** The network's own colour. Used for the one main action on its landing page. */
+  brand: "bg-accent text-accent-ink hover:opacity-90 active:opacity-80",
   outline: "border border-ink/15 text-ink hover:bg-ink/5 active:bg-ink/10",
   ghost: "text-ink hover:bg-ink/5 active:bg-ink/10",
   danger: "border border-danger/40 text-danger hover:bg-danger-soft",

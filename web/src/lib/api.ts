@@ -4,6 +4,7 @@ import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { SESSION_COOKIE } from "./config";
+import { currentSlug } from "./network";
 import type { Me } from "./types";
 
 /** Base URL of the Laravel API, reachable from the Next.js server. */
@@ -28,6 +29,11 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     redirect("/login");
   }
 
+  const network = await currentSlug();
+  if (!network) {
+    redirect("/");
+  }
+
   const forwardedFor = (await headers()).get("x-forwarded-for");
 
   const response = await fetch(`${API_URL}/api/v1${path}`, {
@@ -35,6 +41,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     headers: {
       Accept: "application/json",
       Authorization: `Bearer ${token}`,
+      "X-Network": network,
       ...(forwardedFor ? { "X-Forwarded-For": forwardedFor } : {}),
       ...init.headers,
     },
@@ -47,6 +54,9 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   if (!response.ok) {
     const body = await response.json().catch(() => null);
+    if (body?.code === "network_suspended" || body?.code === "network_not_found") {
+      redirect("/unavailable");
+    }
     throw new ApiError(response.status, body?.message ?? "Something went wrong.");
   }
 

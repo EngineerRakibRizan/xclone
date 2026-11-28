@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\DB;
  */
 class Engagement
 {
+    public function __construct(private NetworkCounters $counters) {}
+
     public function like(User $user, Post $post): bool
     {
         return DB::transaction(function () use ($user, $post) {
@@ -23,7 +25,7 @@ class Engagement
             ]);
 
             if ($inserted) {
-                DB::table('posts')->where('id', $post->id)->increment('likes_count');
+                $this->counters->bumpPost($post, 'likes_count', 1, $user->network_id);
             }
 
             return (bool) $inserted;
@@ -36,8 +38,7 @@ class Engagement
             $deleted = DB::table('likes')->where('user_id', $user->id)->where('post_id', $post->id)->delete();
 
             if ($deleted) {
-                DB::table('posts')->where('id', $post->id)
-                    ->update(['likes_count' => DB::raw('GREATEST(likes_count - 1, 0)')]);
+                $this->counters->bumpPost($post, 'likes_count', -1, $user->network_id);
             }
 
             return (bool) $deleted;
@@ -53,8 +54,15 @@ class Engagement
                 return false;
             }
 
-            Post::create(['user_id' => $user->id, 'repost_of_id' => $post->id]);
-            DB::table('posts')->where('id', $post->id)->increment('reposts_count');
+            Post::create([
+                'user_id' => $user->id,
+                'repost_of_id' => $post->id,
+                // An AI account reposting one network's post: the repost
+                // belongs to that network, so it is never shown elsewhere.
+                'network_id' => $user->network_id ?? $post->network_id,
+            ]);
+
+            $this->counters->bumpPost($post, 'reposts_count', 1, $user->network_id);
 
             return true;
         });
@@ -66,8 +74,7 @@ class Engagement
             $deleted = Post::query()->where('user_id', $user->id)->where('repost_of_id', $post->id)->forceDelete();
 
             if ($deleted) {
-                DB::table('posts')->where('id', $post->id)
-                    ->update(['reposts_count' => DB::raw('GREATEST(reposts_count - 1, 0)')]);
+                $this->counters->bumpPost($post, 'reposts_count', -1, $user->network_id);
             }
 
             return (bool) $deleted;
@@ -88,12 +95,7 @@ class Engagement
             ]);
 
             if ($inserted) {
-                // AI followers are counted, but never as people.
-                $counts = ['followers_count' => DB::raw('followers_count + 1')];
-                if (! $follower->is_ai) {
-                    $counts['human_followers_count'] = DB::raw('human_followers_count + 1');
-                }
-                DB::table('users')->where('id', $target->id)->update($counts);
+                $this->counters->bumpFollowers($target, $follower, 1);
                 DB::table('users')->where('id', $follower->id)->increment('following_count');
             }
 
@@ -110,11 +112,7 @@ class Engagement
                 ->delete();
 
             if ($deleted) {
-                $counts = ['followers_count' => DB::raw('GREATEST(followers_count - 1, 0)')];
-                if (! $follower->is_ai) {
-                    $counts['human_followers_count'] = DB::raw('GREATEST(human_followers_count - 1, 0)');
-                }
-                DB::table('users')->where('id', $target->id)->update($counts);
+                $this->counters->bumpFollowers($target, $follower, -1);
                 DB::table('users')->where('id', $follower->id)
                     ->update(['following_count' => DB::raw('GREATEST(following_count - 1, 0)')]);
             }

@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { API_URL, clientIp, forbidden, isSameOrigin, unreachable } from "@/lib/bff";
+import { API_URL, clientIp, forbidden, isSameOrigin, networkSlug, noNetwork, unreachable } from "@/lib/bff";
 import { SESSION_COOKIE } from "@/lib/config";
 
 /**
@@ -12,6 +12,11 @@ async function forward(request: NextRequest, context: RouteContext<"/api/x/[...p
     return forbidden();
   }
 
+  const network = networkSlug(request);
+  if (!network) {
+    return noNetwork();
+  }
+
   const token = request.cookies.get(SESSION_COOKIE)?.value;
   if (!token) {
     return Response.json({ message: "Sign in to continue." }, { status: 401 });
@@ -20,7 +25,7 @@ async function forward(request: NextRequest, context: RouteContext<"/api/x/[...p
   const { path } = await context.params;
   const target = `${API_URL}/api/v1/${path.map(encodeURIComponent).join("/")}${request.nextUrl.search}`;
 
-  const headers = new Headers({ Accept: "application/json", Authorization: `Bearer ${token}` });
+  const headers = new Headers({ Accept: "application/json", Authorization: `Bearer ${token}`, "X-Network": network });
   const contentType = request.headers.get("content-type");
   if (contentType) headers.set("Content-Type", contentType);
   const ip = clientIp(request);

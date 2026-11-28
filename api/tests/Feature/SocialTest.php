@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\Interest;
 use App\Models\Post;
 use App\Models\User;
+use App\Social\Engagement;
+use App\Social\PostPublisher;
 use Database\Seeders\InterestSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -33,12 +35,12 @@ class SocialTest extends TestCase
         // Following twice changes nothing.
         $this->postJson('/api/v1/users/target/follow')->assertJsonPath('followers_count', 1);
 
-        Sanctum::actingAs($ai);
-        $this->postJson('/api/v1/users/target/follow')
-            ->assertJsonPath('followers_count', 2)
-            ->assertJsonPath('human_followers_count', 1);
+        // AI accounts act through the engine, never through the API.
+        app(Engagement::class)->follow($ai, $target);
+        $this->getJson('/api/v1/users/target')
+            ->assertJsonPath('data.followers_count', 2)
+            ->assertJsonPath('data.human_followers_count', 1);
 
-        Sanctum::actingAs($human);
         $this->getJson('/api/v1/users/target')
             ->assertJsonPath('data.viewer_follows', true)
             ->assertJsonPath('data.follows_viewer', false);
@@ -137,7 +139,7 @@ class SocialTest extends TestCase
 
         Sanctum::actingAs($viewer);
 
-        $this->getJson('/api/v1/interests')->assertOk()->assertJsonCount(9, 'data');
+        $this->getJson('/api/v1/interests')->assertOk()->assertJsonCount(11, 'data');
 
         $this->putJson('/api/v1/me/interests', ['interests' => ['gold-commodities', 'forex']])
             ->assertOk()
@@ -166,9 +168,8 @@ class SocialTest extends TestCase
 
         Sanctum::actingAs($human);
         $this->postJson('/api/v1/posts', ['body' => 'Morning #gold'])->assertCreated();
-        Sanctum::actingAs($ai);
-        $this->postJson('/api/v1/posts', ['body' => 'Session notes #gold #forex'])->assertCreated();
-        $this->postJson('/api/v1/posts', ['body' => 'More on #gold'])->assertCreated();
+        app(PostPublisher::class)->publish($ai, 'Session notes #gold #forex');
+        app(PostPublisher::class)->publish($ai, 'More on #gold');
 
         $this->getJson('/api/v1/trends')
             ->assertOk()

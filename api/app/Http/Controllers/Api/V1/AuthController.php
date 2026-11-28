@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\MeResource;
 use App\Models\User;
+use App\Tenancy\CurrentNetwork;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,7 +16,7 @@ use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
-    public function register(Request $request): JsonResponse
+    public function register(Request $request, CurrentNetwork $current): JsonResponse
     {
         $minAge = config('xclone.min_age');
 
@@ -31,7 +32,16 @@ class AuthController extends Controller
                     }
                 },
             ],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'email' => [
+                'required', 'string', 'email', 'max:255',
+                // Unique within this network only. The same person may hold
+                // an account on another network, and we must not reveal it.
+                function (string $attribute, mixed $value, Closure $fail) use ($current) {
+                    if (User::query()->where('network_id', $current->id())->where('email', mb_strtolower((string) $value))->exists()) {
+                        $fail('An account with that email already exists. Sign in instead.');
+                    }
+                },
+            ],
             'password' => ['required', 'string', Password::min(8)],
             'birthdate' => [
                 'required', 'date', 'before:today', 'after:1900-01-01',
@@ -43,14 +53,16 @@ class AuthController extends Controller
             ],
         ], [
             'username.regex' => 'Usernames are 3 to 20 characters: letters, numbers and underscores only.',
-            'email.unique' => 'An account with that email already exists. Sign in instead.',
         ]);
 
         $data['email'] = mb_strtolower($data['email']);
 
-        // `is_ai` is not fillable, so a registration can only ever create a
-        // human account, whatever the request body contains.
-        $user = User::create($data);
+        // `is_ai` and `network_id` are not fillable: a registration can only
+        // ever create a human account, in the network the request is for,
+        // whatever the request body contains.
+        $user = new User($data);
+        $user->network_id = $current->id();
+        $user->save();
 
         return response()->json([
             'user' => new MeResource($user),

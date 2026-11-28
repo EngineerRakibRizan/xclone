@@ -8,6 +8,7 @@ use App\Http\Resources\UserResource;
 use App\Models\Interest;
 use App\Models\Post;
 use App\Models\User;
+use App\Tenancy\CurrentNetwork;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -62,12 +63,14 @@ class DiscoverController extends Controller
      * Most used hashtags in the last 48 hours, with how many of those posts
      * came from people and how many from AI accounts.
      */
-    public function trends(): JsonResponse
+    public function trends(CurrentNetwork $current): JsonResponse
     {
         $rows = DB::table('hashtag_post')
             ->join('hashtags', 'hashtags.id', '=', 'hashtag_post.hashtag_id')
             ->join('posts', 'posts.id', '=', 'hashtag_post.post_id')
             ->whereNull('posts.deleted_at')
+            // Shared AI posts plus this network's own posts.
+            ->where(fn ($q) => $q->whereNull('posts.network_id')->orWhere('posts.network_id', $current->id()))
             ->where('hashtag_post.created_at', '>=', now()->subHours(48))
             ->groupBy('hashtags.tag')
             ->selectRaw('hashtags.tag as tag')

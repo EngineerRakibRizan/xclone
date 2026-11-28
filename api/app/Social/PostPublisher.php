@@ -9,17 +9,26 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The one way a post gets created. People (through the API) and AI accounts
- * (through the engine) both go through here, so hashtags, counters, reply
- * threading and the AI label behave identically for both.
+ * The one way a post gets created or deleted. People (through the API) and
+ * AI accounts (through the engine) both go through here, so hashtags,
+ * counters, reply threading, the AI label and network ownership behave
+ * identically for both.
+ *
+ * Which network a post belongs to:
+ *   - written by a person: that person's network
+ *   - written by an AI account in reply to a network's post: that network
+ *   - anything else an AI account writes: shared (no network)
  */
 class PostPublisher
 {
+    public function __construct(private NetworkCounters $counters) {}
+
     public function publish(User $author, string $body, ?Post $parent = null, string $replyPolicy = 'everyone', ?Event $event = null): Post
     {
         return DB::transaction(function () use ($author, $body, $parent, $replyPolicy, $event) {
             $post = Post::create([
                 'user_id' => $author->id,
+                'network_id' => $author->network_id ?? $parent?->network_id,
                 'body' => $body,
                 'reply_to_id' => $parent?->id,
                 'root_id' => $parent ? ($parent->root_id ?? $parent->id) : null,
@@ -35,11 +44,29 @@ class PostPublisher
             }
 
             DB::table('users')->where('id', $author->id)->increment('posts_count');
+
             if ($parent) {
-                DB::table('posts')->where('id', $parent->id)->increment('replies_count');
+                $this->counters->bumpPost($parent, 'replies_count', 1, $post->network_id);
             }
 
             return $post;
+        });
+    }
+
+    public function delete(Post $post): void
+    {
+        DB::transaction(function () use ($post) {
+            // Reposts of a deleted post go with it.
+            Post::query()->where('repost_of_id', $post->id)->forceDelete();
+
+            if ($post->reply_to_id && ($parent = Post::query()->find($post->reply_to_id))) {
+                $this->counters->bumpPost($parent, 'replies_count', -1, $post->network_id);
+            }
+
+            DB::table('users')->where('id', $post->user_id)
+                ->update(['posts_count' => DB::raw('GREATEST(posts_count - 1, 0)')]);
+
+            $post->delete();
         });
     }
 }

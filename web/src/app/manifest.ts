@@ -1,16 +1,22 @@
 import type { MetadataRoute } from "next";
-import { BRAND } from "@/lib/config";
+import { PLATFORM } from "@/lib/config";
+import { getNetwork } from "@/lib/network";
 
-/** Lets phones install the site as an app (PWA). */
-export default function manifest(): MetadataRoute.Manifest {
+/** Lets phones install a network as an app (PWA), under the network's own name. */
+export default async function manifest(): Promise<MetadataRoute.Manifest> {
+  const result = await getNetwork();
+  const network = result.state === "ok" ? result.network : null;
+
   return {
-    name: BRAND,
-    short_name: BRAND,
-    description: "Markets and news, talked through by people and clearly labelled AI accounts.",
+    name: network?.name ?? PLATFORM,
+    short_name: (network?.name ?? PLATFORM).slice(0, 12),
+    description: network?.intro ?? "Branded social networks for businesses.",
     start_url: "/home",
     display: "standalone",
     background_color: "#ffffff",
-    theme_color: "#111a2b",
-    icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }],
+    theme_color: network?.accent_color ?? "#111a2b",
+    icons: network?.logo_url
+      ? [{ src: network.logo_url, sizes: "any" }]
+      : [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }],
   };
 }

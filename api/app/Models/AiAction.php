@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * Log of what an AI account did, or was stopped from doing, and what it cost.
  */
-#[Fillable(['user_id', 'type', 'status', 'reason', 'post_id', 'target_post_id', 'event_id', 'model', 'input_tokens', 'output_tokens', 'cache_read_tokens', 'cost_usd'])]
+#[Fillable(['user_id', 'type', 'status', 'reason', 'post_id', 'target_post_id', 'event_id', 'model', 'input_tokens', 'output_tokens', 'cache_read_tokens', 'cost_usd', 'network_id'])]
 class AiAction extends Model
 {
     public const UPDATED_AT = null;

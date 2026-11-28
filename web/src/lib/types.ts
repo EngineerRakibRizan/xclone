@@ -81,3 +81,26 @@ export type Trend = {
 export type Interest = { slug: string; name: string };
 
 export type FeedTab = "for-you" | "following";
+
+/** One business's branded network, as shown before sign-in. */
+export type Network = {
+  name: string;
+  slug: string;
+  logo_url: string | null;
+  accent_color: string;
+  headline: string;
+  intro: string;
+  /** Real people who have joined. AI accounts are never counted here. */
+  people_count: number;
+  ai_accounts_count: number;
+};
+
+export type NetworkState =
+  | { state: "ok"; network: Network }
+  /** The root domain: the platform's own site, not a network. */
+  | { state: "none" }
+  | { state: "missing" }
+  | { state: "suspended" };
+
+/** The little a client component needs to show the brand. */
+export type Brand = { name: string; logoUrl: string | null };

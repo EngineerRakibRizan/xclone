@@ -75,7 +75,7 @@ class MeController extends Controller
         $user = $request->user();
         $old = $user->{$column};
 
-        $user->{$column} = $request->file($field)->store($folder, 'public');
+        $user->{$column} = $request->file($field)->store("networks/{$user->network_id}/{$folder}", 'public');
         $user->save();
 
         if ($old) {

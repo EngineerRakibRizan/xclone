@@ -82,6 +82,8 @@ return [
             'sports' => 'football-sports',
             'entertainment' => 'entertainment',
             'top' => 'breaking-news',
+            'politics' => 'politics-world-news',
+            'world' => 'politics-world-news',
         ],
     ],
 

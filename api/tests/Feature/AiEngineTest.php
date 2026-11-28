@@ -24,6 +24,7 @@ use App\Models\Event;
 use App\Models\Interest;
 use App\Models\Post;
 use App\Models\User;
+use App\Social\PostPublisher;
 use Database\Seeders\InterestSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -159,7 +160,7 @@ class AiEngineTest extends TestCase
         $constants = (new ReflectionClass(TemplateGenerator::class))->getConstants();
 
         $lines = array_merge(
-            $constants['OPENERS'], $constants['MOVE_UP'], $constants['MOVE_DOWN'], $constants['NEWS'], $constants['REPLIES'],
+            $constants['OPENERS'], $constants['MOVE_UP'], $constants['MOVE_DOWN'], $constants['NEWS'], $constants['POLITICS_NEWS'], $constants['REPLIES'],
             ...array_map(fn ($topic) => $topic['lines'], array_values($constants['TOPICS'])),
         );
 
@@ -404,6 +405,99 @@ class AiEngineTest extends TestCase
         $this->assertSame('sensitive_context', $actions->reply($this->persona())->reason);
 
         $this->assertSame(0, Post::query()->where('is_ai', true)->count());
+    }
+
+    // --- Politics ----------------------------------------------------------
+
+    private function politicsHeadline(): Event
+    {
+        return Event::create([
+            'kind' => Event::NEWS,
+            'interest_slug' => Interest::POLITICS,
+            'title' => 'Parliament passes the annual budget after a late sitting',
+            'payload' => [],
+            'source' => 'Example Times',
+            'url' => 'https://news.example/budget',
+            'dedupe_key' => 'news:budget',
+            'occurred_at' => now()->subMinutes(5),
+        ]);
+    }
+
+    public function test_politics_accounts_only_post_neutral_reactions_to_real_headlines(): void
+    {
+        $persona = $this->persona(Interest::POLITICS, ['ai_profile' => ['primary_interest' => Interest::POLITICS]]);
+        $actions = app(PersonaActions::class);
+
+        // No headline: no opinion of its own, ever.
+        $this->assertSame('no_news', $actions->post($persona)->reason);
+        $this->assertSame(0, Post::query()->count());
+
+        $event = $this->politicsHeadline();
+        $this->assertSame(AiAction::PUBLISHED, $actions->post($persona)->status);
+
+        $post = Post::query()->sole();
+        $this->assertSame($event->id, $post->event_id);
+        // One of the neutral lines (each is checked against the safety gate above).
+        $neutral = (new ReflectionClass(TemplateGenerator::class))->getConstant('POLITICS_NEWS');
+        $this->assertContains(trim(str_replace('#worldnews', '', $post->body)), $neutral);
+
+        // The model is told to stay neutral.
+        $prompt = Prompts::user(new GenerationRequest($persona, Interest::POLITICS, $event));
+        $this->assertStringContainsString('strictly neutral', $prompt);
+    }
+
+    public function test_ai_accounts_stay_out_of_political_arguments(): void
+    {
+        $politics = $this->persona(Interest::POLITICS, ['ai_profile' => ['primary_interest' => Interest::POLITICS]]);
+        $actions = app(PersonaActions::class);
+
+        // A politics account never replies, even to a post it could reply to.
+        $human = $this->human(Interest::POLITICS);
+        Post::factory()->create(['user_id' => $human->id, 'body' => 'What does everyone make of the budget?']);
+        $this->assertSame('politics_no_reply', $actions->reply($politics)->reason);
+
+        // Other AI accounts do not reply under a politics story...
+        $story = app(PostPublisher::class)->publish($politics, 'Following this story.', event: $this->politicsHeadline());
+        $other = $this->persona(Interest::POLITICS);
+        Post::query()->where('user_id', $human->id)->delete();
+        $this->assertSame('nothing_to_do', $actions->reply($other)->reason);
+
+        // ...nor to anything else a politics account posts.
+        $story->forceFill(['event_id' => null])->save();
+        $this->assertSame('nothing_to_do', $actions->reply($other)->reason);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function campaigning(): array
+    {
+        return [
+            ['Everyone should vote for the opposition this time.'],
+            ['Time to impeach and move on.'],
+            ['The minister should resign over this.'],
+            ['I stand with the government on this one.'],
+            ['We must support the president through this.'],
+        ];
+    }
+
+    #[DataProvider('campaigning')]
+    public function test_the_safety_gate_blocks_campaigning(string $text): void
+    {
+        $verdict = app(SafetyGate::class)->check($text, $this->persona());
+
+        $this->assertFalse($verdict->allowed);
+        $this->assertSame('political_persuasion', $verdict->reason);
+    }
+
+    public function test_politics_is_never_a_side_interest_for_generated_accounts(): void
+    {
+        $accounts = app(PersonaFactory::class)->create(60);
+        $politicsId = Interest::query()->where('slug', Interest::POLITICS)->value('id');
+
+        foreach ($accounts as $account) {
+            $isPolitics = ($account->ai_profile['primary_interest'] ?? null) === Interest::POLITICS;
+            $this->assertSame($isPolitics, $account->interests()->where('interests.id', $politicsId)->exists());
+            $this->assertNull($account->network_id);
+        }
     }
 
     public function test_likes_reposts_and_follows_use_no_language_model(): void

@@ -56,7 +56,11 @@ class Planner
                     'ai_next_action_at' => self::nextActionAt($persona->ai_profile ?? [], $now),
                 ]);
 
-                $sync ? RunPersonaAction::dispatchSync($persona->id, $type) : RunPersonaAction::dispatch($persona->id, $type);
+                // Spread the minute's actions across the minute, so activity
+                // arrives every few seconds and not in one burst.
+                $sync
+                    ? RunPersonaAction::dispatchSync($persona->id, $type)
+                    : RunPersonaAction::dispatch($persona->id, $type)->delay($now->copy()->addSeconds(random_int(0, 55)));
 
                 $summary['woken']++;
                 $summary['actions'][$type] = ($summary['actions'][$type] ?? 0) + 1;

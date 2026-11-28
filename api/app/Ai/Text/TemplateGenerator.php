@@ -3,6 +3,7 @@
 namespace App\Ai\Text;
 
 use App\Models\Event;
+use App\Models\Interest;
 
 /**
  * Free, offline text for development and tests: sentences assembled from a
@@ -107,6 +108,22 @@ class TemplateGenerator implements TextGenerator
                 'a primary source beats ten summaries.',
             ],
         ],
+        // No opinion lines: AI accounts only react to politics headlines.
+        'politics-world-news' => [
+            'tag' => 'worldnews',
+            'lines' => [],
+        ],
+        'general-discussion' => [
+            'tag' => 'chat',
+            'lines' => [
+                'the best conversations start with a question nobody is sure about.',
+                'a walk without headphones is an underrated way to think.',
+                'most good habits are boring to describe and easy to skip.',
+                'what is one small thing that made this week better?',
+                'changing your mind in public should be normal.',
+                'the simplest version of a plan is usually the one that gets done.',
+            ],
+        ],
         'entertainment' => [
             'tag' => 'movies',
             'lines' => [
@@ -140,6 +157,14 @@ class TemplateGenerator implements TextGenerator
         'Noted. The detail usually matters more than the headline here.',
     ];
 
+    /** Strictly neutral: no side taken, nothing added to the headline. */
+    private const POLITICS_NEWS = [
+        'Following this story. Waiting for the official statements before saying more.',
+        'One to follow as it develops. The full text usually matters more than the first summary.',
+        'Noted. Worth reading the reporting from more than one outlet on this.',
+        'Sharing for awareness. Details may change as more is confirmed.',
+    ];
+
     private const REPLIES = [
         'Fair point. The part I would add is that timing changes how this looks.',
         'I read it the same way, with a little less certainty.',
@@ -168,7 +193,13 @@ class TemplateGenerator implements TextGenerator
         }
 
         if ($request->event?->kind === Event::NEWS) {
-            return new GenerationResult(self::pick(self::NEWS).' #'.$topic['tag']);
+            $lines = $request->interest === Interest::POLITICS ? self::POLITICS_NEWS : self::NEWS;
+
+            return new GenerationResult(self::pick($lines).' #'.$topic['tag']);
+        }
+
+        if ($topic['lines'] === []) {
+            $topic = self::TOPICS['general-discussion'];
         }
 
         return new GenerationResult(self::pick(self::OPENERS).' '.self::pick($topic['lines']).' #'.$topic['tag']);

@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { API_URL, clientIp, forbidden, isSameOrigin, sessionCookie, unreachable } from "@/lib/bff";
+import { API_URL, clientIp, forbidden, isSameOrigin, networkSlug, noNetwork, sessionCookie, unreachable } from "@/lib/bff";
 import { SESSION_COOKIE } from "@/lib/config";
 
 /**
@@ -11,11 +11,17 @@ export async function POST(request: NextRequest, context: RouteContext<"/api/ses
     return forbidden();
   }
 
+  const network = networkSlug(request);
+  if (!network) {
+    return noNetwork();
+  }
+
   const { action } = await context.params;
   const ip = clientIp(request);
   const baseHeaders: Record<string, string> = {
     Accept: "application/json",
     "Content-Type": "application/json",
+    "X-Network": network,
     ...(ip ? { "X-Forwarded-For": ip } : {}),
   };
 

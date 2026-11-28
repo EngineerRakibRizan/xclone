@@ -51,6 +51,14 @@ class PersonaFactory
             ['Newsroom', 'Wire', 'Dateline', 'Bulletin', 'Late Edition', 'Front Page', 'Press', 'Briefing', 'Headline', 'Dispatch', 'Morning', 'Evening'],
             ['Nine', 'Desk', 'Relay', 'Digest', 'Roundup', 'Watch', 'Summary', 'Minute', 'Line', 'Sheet', 'Review', 'Log'],
         ],
+        'politics-world-news' => [
+            ['World', 'Capitol', 'Summit', 'Assembly', 'Envoy', 'Chamber', 'Treaty', 'Embassy', 'Charter', 'Session', 'Cabinet', 'Border'],
+            ['Wire', 'Brief', 'Monitor', 'Digest', 'Roundup', 'Bulletin', 'Record', 'Summary', 'Tracker', 'Log', 'Minute', 'Sheet'],
+        ],
+        'general-discussion' => [
+            ['Sunday', 'Kettle', 'Porch', 'Corner', 'Commute', 'Late Night', 'Rainy Day', 'Weekend', 'Coffee', 'Small', 'Slow', 'Window'],
+            ['Thoughts', 'Notes', 'Table', 'Bench', 'Hours', 'Chat', 'Diary', 'Musings', 'Club', 'Letters', 'Wonders', 'Seat'],
+        ],
         'entertainment' => [
             ['Reel', 'Marquee', 'Matinee', 'Encore', 'Premiere', 'Backlot', 'Playbill', 'Spotlight', 'Curtain', 'Trailer', 'Box Office', 'Soundstage'],
             ['Ledger', 'Notes', 'Review', 'Digest', 'Weekly', 'Guide', 'Diary', 'Reader', 'Roundup', 'Column', 'Log', 'Report'],
@@ -123,8 +131,11 @@ class PersonaFactory
 
                 // The primary interest, plus sometimes a second one.
                 $ids = [$primary->id];
-                if ($interests->count() > 1 && random_int(1, 3) === 1) {
-                    $ids[] = $interests->where('id', '!=', $primary->id)->random()->id;
+                // Politics is never a side interest: only dedicated, neutral
+                // news accounts post about it.
+                $others = $interests->where('id', '!=', $primary->id)->where('slug', '!=', Interest::POLITICS);
+                if ($others->isNotEmpty() && random_int(1, 3) === 1) {
+                    $ids[] = $others->random()->id;
                 }
                 $account->interests()->sync($ids);
 

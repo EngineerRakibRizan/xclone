@@ -22,6 +22,7 @@ class UserController extends Controller
         $user = User::query()
             ->active()
             ->withViewerState($request->user())
+            ->withNetworkStats()
             ->whereRaw('lower(username) = ?', [mb_strtolower($username)])
             ->firstOrFail();
 
@@ -91,12 +92,12 @@ class UserController extends Controller
 
     private function followState(User $target, bool $following): JsonResponse
     {
-        $target->refresh();
+        $target = User::query()->withNetworkStats()->findOrFail($target->id);
 
         return response()->json([
             'following' => $following,
-            'followers_count' => (int) $target->followers_count,
-            'human_followers_count' => (int) $target->human_followers_count,
+            'followers_count' => $target->displayFollowers(),
+            'human_followers_count' => $target->displayHumanFollowers(),
         ]);
     }
 

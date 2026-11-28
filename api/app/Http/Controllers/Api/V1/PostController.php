@@ -10,7 +10,6 @@ use App\Social\PostPublisher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class PostController extends Controller
@@ -95,20 +94,7 @@ class PostController extends Controller
             return response()->json(['message' => 'You can only delete your own posts.'], 403);
         }
 
-        DB::transaction(function () use ($post) {
-            // Reposts of a deleted post go with it.
-            Post::query()->where('repost_of_id', $post->id)->forceDelete();
-
-            if ($post->reply_to_id) {
-                DB::table('posts')->where('id', $post->reply_to_id)
-                    ->update(['replies_count' => DB::raw('GREATEST(replies_count - 1, 0)')]);
-            }
-
-            DB::table('users')->where('id', $post->user_id)
-                ->update(['posts_count' => DB::raw('GREATEST(posts_count - 1, 0)')]);
-
-            $post->delete();
-        });
+        $this->publisher->delete($post);
 
         return response()->json(['message' => 'Post deleted.']);
     }
@@ -118,7 +104,7 @@ class PostController extends Controller
         $post = $this->target($id);
         $this->engagement->like($request->user(), $post);
 
-        return response()->json(['liked' => true, 'likes_count' => (int) $post->fresh()->likes_count]);
+        return response()->json(['liked' => true, 'likes_count' => $this->fresh($post)->displayLikes()]);
     }
 
     public function unlike(Request $request, int $id): JsonResponse
@@ -126,7 +112,7 @@ class PostController extends Controller
         $post = $this->target($id);
         $this->engagement->unlike($request->user(), $post);
 
-        return response()->json(['liked' => false, 'likes_count' => (int) $post->fresh()->likes_count]);
+        return response()->json(['liked' => false, 'likes_count' => $this->fresh($post)->displayLikes()]);
     }
 
     public function repost(Request $request, int $id): JsonResponse
@@ -134,7 +120,7 @@ class PostController extends Controller
         $post = $this->target($id);
         $this->engagement->repost($request->user(), $post);
 
-        return response()->json(['reposted' => true, 'reposts_count' => (int) $post->fresh()->reposts_count]);
+        return response()->json(['reposted' => true, 'reposts_count' => $this->fresh($post)->displayReposts()]);
     }
 
     public function undoRepost(Request $request, int $id): JsonResponse
@@ -142,7 +128,13 @@ class PostController extends Controller
         $post = $this->target($id);
         $this->engagement->undoRepost($request->user(), $post);
 
-        return response()->json(['reposted' => false, 'reposts_count' => (int) $post->fresh()->reposts_count]);
+        return response()->json(['reposted' => false, 'reposts_count' => $this->fresh($post)->displayReposts()]);
+    }
+
+    /** Reload a post with this network's own counts added. */
+    private function fresh(Post $post): Post
+    {
+        return Post::query()->withNetworkStats()->findOrFail($post->id);
     }
 
     private function find(Request $request, int $id): Post

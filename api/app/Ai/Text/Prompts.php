@@ -3,6 +3,7 @@
 namespace App\Ai\Text;
 
 use App\Models\Event;
+use App\Models\Interest;
 
 /**
  * Prompt text for the language model.
@@ -46,6 +47,10 @@ class Prompts
             'Language: '.($profile['language'] ?? 'en'),
             'Topic area: '.str_replace('-', ' ', $request->interest),
         ];
+
+        if ($request->interest === Interest::POLITICS) {
+            $lines[] = 'This is a politics or world-news topic. Stay strictly neutral: do not take a side, and do not praise or criticise any party, politician, government, country or policy. Do not say how anyone should vote or what ought to happen. Note that the story exists and point readers to the reporting; nothing more.';
+        }
 
         if ($request->replyTo) {
             $lines[] = '';

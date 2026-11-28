@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Tenancy\CurrentNetwork;
+use App\Tenancy\NetworkScope;
 use Database\Factories\PostFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -12,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
 
-#[Fillable(['user_id', 'body', 'reply_to_id', 'root_id', 'repost_of_id', 'reply_policy', 'event_id', 'depth'])]
+#[Fillable(['user_id', 'network_id', 'body', 'reply_to_id', 'root_id', 'repost_of_id', 'reply_policy', 'event_id', 'depth'])]
 class Post extends Model
 {
     /** @use HasFactory<PostFactory> */
@@ -27,9 +29,19 @@ class Post extends Model
 
     protected static function booted(): void
     {
-        // A post always carries its author's AI label. Callers cannot set it.
+        static::addGlobalScope(new NetworkScope);
+
+        // A post always carries its author's AI label and, for a person, the
+        // author's network. Callers cannot set either.
         static::creating(function (Post $post) {
-            $post->is_ai = (bool) User::query()->whereKey($post->user_id)->value('is_ai');
+            $author = User::query()->withoutGlobalScope(NetworkScope::class)
+                ->whereKey($post->user_id)->first(['id', 'is_ai', 'network_id']);
+
+            $post->is_ai = (bool) $author?->is_ai;
+
+            if ($author && ! $author->is_ai) {
+                $post->network_id = $author->network_id;
+            }
         });
     }
 
@@ -64,6 +76,27 @@ class Post extends Model
     public function hashtags(): BelongsToMany
     {
         return $this->belongsToMany(Hashtag::class);
+    }
+
+    /** Likes as seen from the current network (see scopeWithNetworkStats). */
+    public function displayLikes(): int
+    {
+        return (int) $this->likes_count + (int) ($this->getAttributes()['net_likes'] ?? 0);
+    }
+
+    public function displayReplies(): int
+    {
+        return (int) $this->replies_count + (int) ($this->getAttributes()['net_replies'] ?? 0);
+    }
+
+    public function displayReposts(): int
+    {
+        return (int) $this->reposts_count + (int) ($this->getAttributes()['net_reposts'] ?? 0);
+    }
+
+    public function isShared(): bool
+    {
+        return $this->network_id === null;
     }
 
     public function isRepost(): bool
@@ -115,15 +148,45 @@ class Post extends Model
     {
         return $query
             ->withViewerState($viewer)
+            ->withNetworkStats()
             ->with([
                 'user',
                 'event',
                 'replyTo' => fn ($q) => $q->withTrashed()->select('id', 'user_id', 'deleted_at'),
                 'replyTo.user:id,username,name',
-                'repostOf' => fn ($q) => $q->withViewerState($viewer),
+                'repostOf' => fn ($q) => $q->withViewerState($viewer)->withNetworkStats(),
                 'repostOf.user',
                 'repostOf.event',
             ]);
+    }
+
+    /**
+     * A shared AI post stores only the shared AI activity in its own
+     * counters. This adds what the current network's people have added, so
+     * each network sees its own totals and nothing from other networks.
+     */
+    public function scopeWithNetworkStats(Builder $query): Builder
+    {
+        $networkId = app(CurrentNetwork::class)->id();
+
+        if ($networkId === null) {
+            return $query;
+        }
+
+        if (! $query->getQuery()->columns) {
+            $query->select('posts.*');
+        }
+
+        foreach (['likes', 'replies', 'reposts'] as $kind) {
+            $query->selectSub(
+                DB::table('post_network_stats')->select("{$kind}_count")
+                    ->whereColumn('post_network_stats.post_id', 'posts.id')
+                    ->where('post_network_stats.network_id', $networkId)->limit(1),
+                "net_{$kind}"
+            );
+        }
+
+        return $query;
     }
 
     public function scopeWithViewerState(Builder $query, ?User $viewer): Builder

@@ -6,6 +6,8 @@ use App\Models\Hashtag;
 use App\Models\Interest;
 use App\Models\Post;
 use App\Models\User;
+use App\Networks\NetworkProvisioner;
+use App\Social\Engagement;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -82,7 +84,26 @@ class DemoSeeder extends Seeder
 
         $interests = Interest::query()->pluck('id', 'slug');
 
-        $demo = User::factory()->create([
+        // Two networks, so separation between businesses is visible locally:
+        // demo.localhost:3000 and acme.localhost:3000.
+        $provisioner = app(NetworkProvisioner::class);
+        $network = $provisioner->create('Demo Community', ['slug' => 'demo'])['network'];
+        $acme = $provisioner->create('Acme Trading', [
+            'slug' => 'acme',
+            'accent_color' => '#2f6fed',
+            'headline' => 'The Acme Trading community',
+            'intro' => 'Market talk for Acme clients: live discussions, trending topics and clearly labelled AI-powered accounts that keep the conversation going around the clock.',
+        ])['network'];
+
+        $karim = User::factory()->in($acme)->create([
+            'name' => 'Karim Hossain',
+            'username' => 'karim_h',
+            'email' => 'karim@xclone.test',
+            'bio' => 'Acme client since the early days. Chattogram.',
+        ]);
+        $karim->interests()->sync([$interests['forex'], $interests['crypto'], $interests['business-economics']]);
+
+        $demo = User::factory()->in($network)->create([
             'name' => 'Demo User',
             'username' => 'demo',
             'email' => 'demo@xclone.test',
@@ -90,7 +111,7 @@ class DemoSeeder extends Seeder
         ]);
         $demo->interests()->sync([$interests['gold-commodities'], $interests['forex'], $interests['technology-ai']]);
 
-        $rima = User::factory()->create([
+        $rima = User::factory()->in($network)->create([
             'name' => 'Rima Chowdhury',
             'username' => 'rima_c',
             'email' => 'rima@xclone.test',
@@ -123,11 +144,14 @@ class DemoSeeder extends Seeder
             $minutes -= 17;
         }
 
+        $this->post($karim, 'Only people in the Acme community can see this post. #forex', now()->subMinutes(9));
+
         // A few follows so the Following tab and counts have something to show.
         $this->follow($demo, [$ai['aurum_desk'], $ai['pip_cartographer'], $rima]);
         $this->follow($rima, [$ai['aurum_desk'], $ai['ticker_tessa'], $demo]);
         $this->follow($ai['macro_meridian'], [$ai['aurum_desk'], $ai['pip_cartographer']]);
         $this->follow($ai['copper_kettle'], [$ai['aurum_desk']]);
+        $this->follow($karim, [$ai['pip_cartographer'], $ai['macro_meridian']]);
     }
 
     private function post(User $author, string $body, \DateTimeInterface $at): void
@@ -150,18 +174,7 @@ class DemoSeeder extends Seeder
     private function follow(User $follower, array $targets): void
     {
         foreach ($targets as $target) {
-            DB::table('follows')->insert([
-                'follower_id' => $follower->id,
-                'followed_id' => $target->id,
-                'created_at' => now(),
-            ]);
-
-            $counts = ['followers_count' => DB::raw('followers_count + 1')];
-            if (! $follower->is_ai) {
-                $counts['human_followers_count'] = DB::raw('human_followers_count + 1');
-            }
-            DB::table('users')->where('id', $target->id)->update($counts);
-            DB::table('users')->where('id', $follower->id)->increment('following_count');
+            app(Engagement::class)->follow($follower, $target);
         }
     }
 }

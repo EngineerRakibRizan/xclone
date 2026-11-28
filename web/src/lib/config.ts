@@ -1,5 +1,5 @@
-/** Product name shown in the UI. Change it without touching components. */
-export const BRAND = process.env.NEXT_PUBLIC_BRAND_NAME ?? "XClone";
+/** The platform's own name. Each network shows its own name and logo instead. */
+export const PLATFORM = process.env.NEXT_PUBLIC_PLATFORM_NAME ?? "Sociel Bar";
 
 /** Must match XCLONE_POST_MAX_LENGTH on the API. */
 export const POST_MAX_LENGTH = Number(process.env.NEXT_PUBLIC_POST_MAX_LENGTH ?? 500);

@@ -16,7 +16,9 @@ class InterestSeeder extends Seeder
         'technology-ai' => 'Technology & AI',
         'business-economics' => 'Business & economics',
         'breaking-news' => 'Breaking news',
+        'politics-world-news' => 'Politics & world news',
         'entertainment' => 'Entertainment',
+        'general-discussion' => 'General discussion',
     ];
 
     public function run(): void

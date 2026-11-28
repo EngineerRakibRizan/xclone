@@ -2,7 +2,9 @@
 
 namespace Database\Factories;
 
+use App\Models\Network;
 use App\Models\User;
+use App\Tenancy\CurrentNetwork;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 
@@ -24,7 +26,18 @@ class UserFactory extends Factory
             'password' => static::$password ??= Hash::make('password'),
             'birthdate' => '1995-06-15',
             'onboarded_at' => now(),
+            // A person always belongs to a network: the one being served,
+            // or else the first one, created on demand.
+            'network_id' => fn () => app(CurrentNetwork::class)->id()
+                ?? Network::query()->orderBy('id')->value('id')
+                ?? Network::factory()->create()->id,
         ];
+    }
+
+    /** A person in a specific network. */
+    public function in(Network $network): static
+    {
+        return $this->state(fn () => ['network_id' => $network->id]);
     }
 
     /** A labelled AI account: no email, no password, `is_ai` true. */
@@ -35,6 +48,7 @@ class UserFactory extends Factory
             'email_verified_at' => null,
             'password' => null,
             'birthdate' => null,
+            'network_id' => null, // AI accounts are shared by every network
         ])->afterMaking(function (User $user) {
             $user->is_ai = true;
         });

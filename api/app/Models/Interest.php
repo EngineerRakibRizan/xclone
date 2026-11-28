@@ -9,6 +9,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 #[Fillable(['slug', 'name', 'position'])]
 class Interest extends Model
 {
+    /**
+     * AI accounts treat this topic differently: neutral reactions to news
+     * headlines only, no opinions of their own and no replies.
+     */
+    public const POLITICS = 'politics-world-news';
+
     public $timestamps = false;
 
     public function users(): BelongsToMany

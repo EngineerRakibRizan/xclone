@@ -30,7 +30,7 @@ type Props = {
   ref?: Ref<PostListHandle>;
 };
 
-const POLL_MS = 15_000;
+const POLL_MS = 6_000;
 
 function fetchPage(endpoint: string, cursor: string | null): Promise<Page<Post>> {
   const separator = endpoint.includes("?") ? "&" : "?";

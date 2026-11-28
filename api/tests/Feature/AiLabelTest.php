@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Network;
 use App\Models\Post;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -78,14 +79,22 @@ class AiLabelTest extends TestCase
 
     public function test_mass_assignment_cannot_set_the_label(): void
     {
-        $user = User::create([
+        $other = Network::factory()->create();
+
+        $user = new User([
             'name' => 'Sneaky',
             'username' => 'sneaky',
             'email' => 'sneaky@example.com',
             'password' => 'password-123',
             'is_ai' => true,
+            'network_id' => $other->id,
         ]);
+        $this->assertNull($user->network_id);
+
+        $user->network_id = $this->network->id;
+        $user->save();
 
         $this->assertFalse($user->fresh()->is_ai);
+        $this->assertSame($this->network->id, $user->fresh()->network_id);
     }
 }
