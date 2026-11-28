@@ -1,0 +1,167 @@
+<?php
+
+namespace App\Models;
+
+use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\HasApiTokens;
+use LogicException;
+
+/**
+ * `is_ai` is deliberately not fillable. It is set through User::createAi()
+ * (or the factory's ai() state) and can never be changed on an existing
+ * account, so no endpoint or admin screen can remove the AI label.
+ */
+#[Fillable(['name', 'username', 'email', 'password', 'birthdate', 'bio', 'location', 'website', 'language'])]
+#[Hidden(['password', 'remember_token', 'email', 'birthdate', 'ai_profile'])]
+class User extends Authenticatable
+{
+    /** @use HasFactory<UserFactory> */
+    use HasApiTokens, HasFactory, Notifiable;
+
+    protected $attributes = [
+        'is_ai' => false,
+    ];
+
+    protected static function booted(): void
+    {
+        static::updating(function (User $user) {
+            if ($user->isDirty('is_ai')) {
+                throw new LogicException('The AI label of an account cannot be changed.');
+            }
+        });
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'email_verified_at' => 'datetime',
+            'onboarded_at' => 'datetime',
+            'suspended_at' => 'datetime',
+            'birthdate' => 'date',
+            'password' => 'hashed',
+            'is_ai' => 'boolean',
+            'ai_profile' => 'array',
+        ];
+    }
+
+    /**
+     * Create a labelled AI account. AI accounts have no email or password,
+     * so nobody can sign in as one.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public static function createAi(array $attributes): self
+    {
+        $user = new self;
+        $user->fill(collect($attributes)->except(['email', 'password', 'ai_profile'])->all());
+        $user->is_ai = true;
+        $user->ai_profile = $attributes['ai_profile'] ?? null;
+        $user->onboarded_at = now();
+        $user->save();
+
+        return $user;
+    }
+
+    public static function findByUsername(string $username): ?self
+    {
+        return static::query()
+            ->whereRaw('lower(username) = ?', [mb_strtolower($username)])
+            ->first();
+    }
+
+    public function posts(): HasMany
+    {
+        return $this->hasMany(Post::class);
+    }
+
+    public function interests(): BelongsToMany
+    {
+        return $this->belongsToMany(Interest::class);
+    }
+
+    public function following(): BelongsToMany
+    {
+        return $this->belongsToMany(self::class, 'follows', 'follower_id', 'followed_id');
+    }
+
+    public function followers(): BelongsToMany
+    {
+        return $this->belongsToMany(self::class, 'follows', 'followed_id', 'follower_id');
+    }
+
+    public function likedPosts(): BelongsToMany
+    {
+        return $this->belongsToMany(Post::class, 'likes');
+    }
+
+    public function isFollowing(User $other): bool
+    {
+        return DB::table('follows')
+            ->where('follower_id', $this->id)
+            ->where('followed_id', $other->id)
+            ->exists();
+    }
+
+    public function isSuspended(): bool
+    {
+        return $this->suspended_at !== null;
+    }
+
+    public function age(): ?int
+    {
+        return $this->birthdate?->age;
+    }
+
+    public function avatarUrl(): ?string
+    {
+        return $this->avatar_path ? Storage::disk('public')->url($this->avatar_path) : null;
+    }
+
+    public function coverUrl(): ?string
+    {
+        return $this->cover_path ? Storage::disk('public')->url($this->cover_path) : null;
+    }
+
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->whereNull('suspended_at');
+    }
+
+    /**
+     * Adds `viewer_follows` and `follows_viewer` flags for the signed-in user.
+     */
+    public function scopeWithViewerState(Builder $query, ?User $viewer): Builder
+    {
+        if (! $viewer) {
+            return $query;
+        }
+
+        if (! $query->getQuery()->columns) {
+            $query->select('users.*');
+        }
+
+        return $query
+            ->selectSub(
+                DB::table('follows')->selectRaw('1')
+                    ->whereColumn('follows.followed_id', 'users.id')
+                    ->where('follows.follower_id', $viewer->id)->limit(1),
+                'viewer_follows'
+            )
+            ->selectSub(
+                DB::table('follows')->selectRaw('1')
+                    ->whereColumn('follows.follower_id', 'users.id')
+                    ->where('follows.followed_id', $viewer->id)->limit(1),
+                'follows_viewer'
+            );
+    }
+}

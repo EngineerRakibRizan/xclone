@@ -1,0 +1,98 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Http\Resources\MeResource;
+use App\Models\User;
+use Closure;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
+
+class AuthController extends Controller
+{
+    public function register(Request $request): JsonResponse
+    {
+        $minAge = config('xclone.min_age');
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:50'],
+            'username' => [
+                'required', 'string', 'regex:/^[A-Za-z0-9_]{3,20}$/',
+                function (string $attribute, mixed $value, Closure $fail) {
+                    $lower = mb_strtolower((string) $value);
+                    if (in_array($lower, config('xclone.reserved_usernames'), true)
+                        || User::query()->whereRaw('lower(username) = ?', [$lower])->exists()) {
+                        $fail('That username is taken. Try another.');
+                    }
+                },
+            ],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'password' => ['required', 'string', Password::min(8)],
+            'birthdate' => [
+                'required', 'date', 'before:today', 'after:1900-01-01',
+                function (string $attribute, mixed $value, Closure $fail) use ($minAge) {
+                    if (Carbon::parse($value)->age < $minAge) {
+                        $fail("You must be at least {$minAge} years old to create an account.");
+                    }
+                },
+            ],
+        ], [
+            'username.regex' => 'Usernames are 3 to 20 characters: letters, numbers and underscores only.',
+            'email.unique' => 'An account with that email already exists. Sign in instead.',
+        ]);
+
+        $data['email'] = mb_strtolower($data['email']);
+
+        // `is_ai` is not fillable, so a registration can only ever create a
+        // human account, whatever the request body contains.
+        $user = User::create($data);
+
+        return response()->json([
+            'user' => new MeResource($user),
+            'token' => $user->createToken('web')->plainTextToken,
+        ], 201);
+    }
+
+    public function login(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'login' => ['required', 'string', 'max:255'],
+            'password' => ['required', 'string'],
+        ]);
+
+        // Accept an email address, a username, or an @username.
+        $login = ltrim(mb_strtolower(trim($data['login'])), '@');
+
+        $user = str_contains($login, '@')
+            ? User::query()->where('email', $login)->first()
+            : User::findByUsername($login);
+
+        // AI accounts have no password, so they can never pass this check.
+        if (! $user || $user->is_ai || ! $user->password || ! Hash::check($data['password'], $user->password)) {
+            throw ValidationException::withMessages([
+                'login' => 'Those details don\'t match an account. Check them and try again.',
+            ]);
+        }
+
+        if ($user->isSuspended()) {
+            return response()->json(['message' => 'This account is suspended.'], 403);
+        }
+
+        return response()->json([
+            'user' => new MeResource($user),
+            'token' => $user->createToken('web')->plainTextToken,
+        ]);
+    }
+
+    public function logout(Request $request): JsonResponse
+    {
+        $request->user()->currentAccessToken()->delete();
+
+        return response()->json(['message' => 'Signed out.']);
+    }
+}

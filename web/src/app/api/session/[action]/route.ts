@@ -1,0 +1,76 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { API_URL, clientIp, forbidden, isSameOrigin, sessionCookie, unreachable } from "@/lib/bff";
+import { SESSION_COOKIE } from "@/lib/config";
+
+/**
+ * Sign-in, sign-up and sign-out. On success the API token is stored in an
+ * httpOnly cookie; the browser only ever receives the user object.
+ */
+export async function POST(request: NextRequest, context: RouteContext<"/api/session/[action]">): Promise<Response> {
+  if (!isSameOrigin(request)) {
+    return forbidden();
+  }
+
+  const { action } = await context.params;
+  const ip = clientIp(request);
+  const baseHeaders: Record<string, string> = {
+    Accept: "application/json",
+    "Content-Type": "application/json",
+    ...(ip ? { "X-Forwarded-For": ip } : {}),
+  };
+
+  if (action === "logout") {
+    const token = request.cookies.get(SESSION_COOKIE)?.value;
+    if (token) {
+      // Best effort: the cookie is cleared even if the API can't be reached.
+      await fetch(`${API_URL}/api/v1/auth/logout`, {
+        method: "POST",
+        headers: { ...baseHeaders, Authorization: `Bearer ${token}` },
+      }).catch(() => null);
+    }
+
+    const response = NextResponse.json({ message: "Signed out." });
+    response.cookies.delete(SESSION_COOKIE);
+    return response;
+  }
+
+  if (action !== "login" && action !== "register") {
+    return Response.json({ message: "Not found." }, { status: 404 });
+  }
+
+  let upstream: Response;
+  try {
+    upstream = await fetch(`${API_URL}/api/v1/auth/${action}`, {
+      method: "POST",
+      headers: baseHeaders,
+      body: await request.text(),
+      cache: "no-store",
+    });
+  } catch {
+    return unreachable();
+  }
+
+  const payload = await upstream.json().catch(() => null);
+
+  if (!upstream.ok || !payload?.token) {
+    return Response.json(payload ?? { message: "Something went wrong. Try again." }, {
+      status: upstream.ok ? 502 : upstream.status,
+    });
+  }
+
+  const response = NextResponse.json({ user: payload.user }, { status: upstream.status });
+  response.cookies.set(sessionCookie(payload.token));
+  return response;
+}
+
+/** Used when a server render finds the session is no longer valid. */
+export async function GET(request: NextRequest, context: RouteContext<"/api/session/[action]">): Promise<Response> {
+  const { action } = await context.params;
+  if (action !== "logout") {
+    return Response.json({ message: "Not found." }, { status: 404 });
+  }
+
+  const response = NextResponse.redirect(new URL("/login", request.url));
+  response.cookies.delete(SESSION_COOKIE);
+  return response;
+}

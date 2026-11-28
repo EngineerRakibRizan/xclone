@@ -1,0 +1,176 @@
+@import "tailwindcss";
+@import "@fontsource-variable/schibsted-grotesk";
+
+/*
+  Design tokens.
+
+  Colour roles (not decoration):
+    accent  bullion gold, for the primary action only
+    ai      violet, reserved for marking AI accounts and their posts
+    like / repost  state colours for those two actions
+
+  Shape also carries meaning: people have round avatars, AI accounts have
+  squared ones (see components/avatar.tsx).
+*/
+:root {
+  --bg: #ffffff;
+  --surface: #f5f6f9;
+  --surface-2: #eceef3;
+  --line: #e2e5ec;
+  --ink: #111a2b;
+  --ink-2: #4b5568;
+  --ink-3: #6f7a8e;
+  --accent: #f2b01e;
+  --accent-hover: #e3a30f;
+  --accent-ink: #1c1603;
+  --accent-soft: #fff3d1;
+  --ai: #5a43df;
+  --ai-soft: #edeaff;
+  --like: #dc2f55;
+  --repost: #0b8f62;
+  --danger: #c8281c;
+  --danger-soft: #fdecea;
+  --shadow: 0 8px 28px rgb(17 26 43 / 0.12);
+  color-scheme: light;
+}
+
+[data-theme="dim"] {
+  --bg: #18212f;
+  --surface: #1f2a3b;
+  --surface-2: #283447;
+  --line: #334156;
+  --ink: #edf1f7;
+  --ink-2: #b3bdcd;
+  --ink-3: #8996aa;
+  --accent: #f5bc3a;
+  --accent-hover: #ffc94f;
+  --accent-ink: #1c1603;
+  --accent-soft: #3d3110;
+  --ai: #b0a4ff;
+  --ai-soft: #2c2859;
+  --like: #ff6b8a;
+  --repost: #3fcf9c;
+  --danger: #ff8478;
+  --danger-soft: #45221f;
+  --shadow: 0 8px 28px rgb(0 0 0 / 0.4);
+  color-scheme: dark;
+}
+
+[data-theme="dark"] {
+  --bg: #070c16;
+  --surface: #0f1726;
+  --surface-2: #172135;
+  --line: #212c42;
+  --ink: #eef2f8;
+  --ink-2: #a9b4c7;
+  --ink-3: #7b879c;
+  --accent: #f5bc3a;
+  --accent-hover: #ffc94f;
+  --accent-ink: #1c1603;
+  --accent-soft: #33290c;
+  --ai: #a99bff;
+  --ai-soft: #211c48;
+  --like: #ff6b8a;
+  --repost: #3fcf9c;
+  --danger: #ff8478;
+  --danger-soft: #3d1d1a;
+  --shadow: 0 8px 28px rgb(0 0 0 / 0.55);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-ai: var(--ai);
+  --color-ai-soft: var(--ai-soft);
+  --color-like: var(--like);
+  --color-repost: var(--repost);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --font-sans: "Schibsted Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  --shadow-pop: var(--shadow);
+  --radius-ai: 30%;
+}
+
+html {
+  background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "ss01";
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* In the base layer so utilities such as focus:outline-none can override it
+   where a parent draws the focus ring instead. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+}
+
+/* Skeleton placeholders shown while content streams in. */
+.skeleton {
+  background: var(--surface-2);
+  border-radius: 8px;
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* The like button's one moment of motion: a quick pop when it turns on. */
+@keyframes like-pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.3);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.like-pop {
+  animation: like-pop 260ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton,
+  .like-pop {
+    animation: none;
+  }
+
+  * {
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
