@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { LegalPage } from "@/components/legal-page";
+import { CustomText, LegalPage } from "@/components/legal-page";
 import { PLATFORM } from "@/lib/config";
-import { getNetwork } from "@/lib/network";
+import { getNetwork, loadPageText } from "@/lib/network";
 
 export const metadata: Metadata = { title: "Privacy" };
 
@@ -16,6 +16,12 @@ export default function PrivacyPage() {
 async function Privacy() {
   const result = await getNetwork();
   const name = result.state === "ok" ? result.network.name : "this community";
+
+  // The network's own text, when its administrator has written one.
+  const custom = result.state === "ok" && result.network.has_custom_privacy ? await loadPageText(result.network.slug, "privacy") : null;
+  if (custom) {
+    return <CustomText text={custom} />;
+  }
 
   return (
     <>

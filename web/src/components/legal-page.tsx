@@ -22,3 +22,16 @@ export function LegalPage({ title, children }: { title: string; children: ReactN
     </div>
   );
 }
+
+/** A network's own wording: plain text, with a blank line between paragraphs. */
+export function CustomText({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/\n\s*\n/).map((paragraph, index) => (
+        <p key={index} className="whitespace-pre-line">
+          {paragraph.trim()}
+        </p>
+      ))}
+    </>
+  );
+}

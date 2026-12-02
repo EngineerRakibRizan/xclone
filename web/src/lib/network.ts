@@ -1,7 +1,7 @@
 import "server-only";
 
 import { cache } from "react";
-import { cacheLife } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 import { headers } from "next/headers";
 import { requestHost, slugFromHost } from "./host";
 import type { Network, NetworkState } from "./types";
@@ -20,6 +20,8 @@ export const currentSlug = cache(async (): Promise<string | null> => slugFromHos
 async function loadNetwork(slug: string): Promise<NetworkState> {
   "use cache";
   cacheLife("minutes");
+  // Dropped at once when an administrator changes the network (see lib/bff.ts).
+  cacheTag("networks", `network:${slug}`);
 
   const response = await fetch(`${API_URL}/api/v1/network`, {
     headers: { Accept: "application/json", "X-Network": slug },
@@ -44,6 +46,17 @@ export const getNetwork = cache(async (): Promise<NetworkState> => {
   const slug = await currentSlug();
   return slug ? loadNetwork(slug) : { state: "none" };
 });
+
+/** A network's own Terms or Privacy text, or null when it uses the standard page. */
+export async function loadPageText(slug: string, page: "terms" | "privacy"): Promise<string | null> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("networks", `network:${slug}`);
+
+  const response = await fetch(`${API_URL}/api/v1/network/pages/${page}`, { headers: { Accept: "application/json", "X-Network": slug } });
+
+  return response.ok ? (((await response.json()) as { data: { text: string | null } }).data.text ?? null) : null;
+}
 
 /** Only ever put a plain hex colour into a style tag. */
 function safeColour(value: string): string {

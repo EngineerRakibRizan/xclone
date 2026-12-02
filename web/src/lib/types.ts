@@ -23,6 +23,7 @@ export type Me = User & {
   language: string;
   role: string;
   onboarded: boolean;
+  email_verified: boolean;
   interests: string[];
 };
 
@@ -56,6 +57,8 @@ export type Post = {
   reply_to_id: number | null;
   reply_to_username?: string | null;
   reply_policy: ReplyPolicy;
+  /** An AI post shared by every network; not this network's to remove. */
+  is_shared?: boolean;
   can_reply?: boolean;
   likes_count: number;
   replies_count: number;
@@ -90,6 +93,11 @@ export type Network = {
   accent_color: string;
   headline: string;
   intro: string;
+  landing_template: LandingTemplate;
+  banner_url: string | null;
+  gallery_urls: string[];
+  has_custom_terms: boolean;
+  has_custom_privacy: boolean;
   /** Real people who have joined. AI accounts are never counted here. */
   people_count: number;
   ai_accounts_count: number;
@@ -104,3 +112,109 @@ export type NetworkState =
 
 /** The little a client component needs to show the brand. */
 export type Brand = { name: string; logoUrl: string | null };
+
+/** Names of the landing page designs. One component each in src/landing. */
+export type LandingTemplate =
+  | "classic" | "spotlight" | "terminal" | "editorial" | "gradient" | "split"
+  | "minimal" | "bento" | "stadium" | "newsroom" | "aurora" | "community";
+
+export type Integrations = {
+  allow_own_ai_keys: boolean;
+  allow_own_email_keys: boolean;
+  ai_provider: "anthropic" | "openai" | "gemini" | null;
+  ai_model: string | null;
+  ai_key_set: boolean;
+  ai_key_hint: string | null;
+  ai_active: boolean;
+  mail_from_address: string | null;
+  mail_from_name: string | null;
+  mail_key_set: boolean;
+  mail_key_hint: string | null;
+  mail_active: boolean;
+};
+
+/** What the brand and landing editor works on, whoever is editing. */
+export type EditableNetwork = {
+  name: string;
+  slug: string;
+  logo_url: string | null;
+  accent_color: string;
+  landing_template: LandingTemplate;
+  banner_url: string | null;
+  gallery_urls: string[];
+  headline_custom: string | null;
+  intro_custom: string | null;
+  terms_text: string | null;
+  privacy_text: string | null;
+  integrations: Integrations;
+};
+
+export type AdminNetworkSummary = {
+  id: number;
+  name: string;
+  slug: string;
+  url: string;
+  status: "active" | "suspended";
+  logo_url: string | null;
+  accent_color: string;
+  landing_template: LandingTemplate;
+  created_at: string;
+  people_count: number;
+  posts_count: number;
+};
+
+export type AdminNetwork = AdminNetworkSummary & {
+  content: { headline: string; intro: string; banner_url: string | null; gallery_urls: string[] };
+  headline_custom: string | null;
+  intro_custom: string | null;
+  terms_text: string | null;
+  privacy_text: string | null;
+  integrations: Integrations;
+  ai_replies_30d: number;
+  ai_cost_30d_platform: number;
+  ai_cost_30d_own: number;
+  administrators: { id: number; name: string; username: string; email: string; signed_in_before: boolean }[];
+};
+
+export type ProviderName = "anthropic" | "openai" | "gemini";
+
+export type PlatformSettings = {
+  ai: {
+    engine_enabled: boolean;
+    provider: "template" | ProviderName;
+    daily_budget_usd: number;
+    spent_today_usd: number;
+    providers: Record<ProviderName, { model: string; key_set: boolean; key_hint: string | null; price_input: number | null; price_output: number | null }>;
+  };
+  mail: { key_set: boolean; key_hint: string | null; from_address: string | null; from_name: string | null };
+};
+
+export type PlatformOverview = {
+  networks: { total: number; active: number; suspended: number };
+  people: number;
+  people_new_7d: number;
+  ai_accounts: number;
+  posts_24h: { people: number; ai_shared: number; ai_in_networks: number };
+  ai: {
+    engine_enabled: boolean;
+    provider: string;
+    spent_today_usd: number;
+    daily_budget_usd: number;
+    spent_30d_usd: number;
+    blocked_24h: number;
+    failed_24h: number;
+    daily: { day: string; cost_usd: number; published: number }[];
+  };
+};
+
+export type Member = {
+  id: number;
+  name: string;
+  username: string;
+  email: string;
+  role: "user" | "operator" | "network_admin";
+  suspended: boolean;
+  email_verified: boolean;
+  posts_count: number;
+  joined_at: string;
+};

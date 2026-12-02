@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MoreHorizontal } from "lucide-react";
+import { MoreHorizontal, ShieldCheck } from "lucide-react";
 import { api, getMe } from "@/lib/api";
 import { count } from "@/lib/format";
 import type { Trend, User } from "@/lib/types";
@@ -23,6 +23,24 @@ export async function NavAccount() {
         <span className="block truncate text-ink-3">@{me.username}</span>
       </span>
       <MoreHorizontal size={18} className="hidden shrink-0 text-ink xl:block" aria-hidden="true" />
+    </Link>
+  );
+}
+
+/** Shown in the side nav to this community's administrators only. */
+export async function AdminNavLink() {
+  const me = await getMe();
+
+  if (me.role !== "network_admin") {
+    return null;
+  }
+
+  return (
+    <Link href="/admin" aria-label="Community admin" className="group flex py-1 xl:w-full">
+      <span className="flex h-[50px] items-center gap-5 rounded-full px-3 text-[1.25rem] text-ink transition-colors duration-150 group-hover:bg-ink/[0.07] xl:pr-7">
+        <ShieldCheck size={26} strokeWidth={1.75} aria-hidden="true" />
+        <span className="hidden xl:inline">Admin</span>
+      </span>
     </Link>
   );
 }

@@ -61,7 +61,7 @@ function NavLinks({ layout }: { layout: Layout }) {
 }
 
 /** Left column on desktop. Collapses to icons on medium screens. */
-export function SideNav({ account }: { account: React.ReactNode }) {
+export function SideNav({ account, extra }: { account: React.ReactNode; extra?: React.ReactNode }) {
   return (
     <nav aria-label="Main" className="flex h-full flex-col items-center px-2 pb-3 pt-1 xl:items-start">
       <Link href="/home" aria-label="Home" className="mb-1 flex size-[50px] items-center justify-center rounded-full transition-colors hover:bg-ink/[0.07]">
@@ -69,6 +69,7 @@ export function SideNav({ account }: { account: React.ReactNode }) {
       </Link>
 
       <NavLinks layout="side" />
+      {extra}
 
       <Link href="/home#compose" aria-label="Write a post" className={cx(buttonClass("primary", "lg"), "mt-4 !size-[50px] !px-0 xl:!h-[52px] xl:!w-[90%]")}>
         <Feather size={22} className="xl:hidden" aria-hidden="true" />

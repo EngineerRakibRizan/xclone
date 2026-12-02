@@ -20,7 +20,7 @@ type Props = {
   endpoint: string;
   /** First page rendered on the server. Omit to fetch on mount. */
   initial?: Page<Post> | null;
-  viewer: Pick<User, "id">;
+  viewer: Pick<User, "id"> & { role?: string };
   empty: ReactNode;
   /**
    * Check for newer posts every few seconds and offer them in a "Show posts"

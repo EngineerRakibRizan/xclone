@@ -14,15 +14,22 @@ const DEFAULT_NETWORK = (process.env.DEFAULT_NETWORK ?? "").toLowerCase();
 
 const SLUG = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 
+const bare = (host: string) => host.toLowerCase().replace(/:\d+$/, "").replace(/\.$/, "");
+
+/** admin.<root domain> is the platform owner's dashboard, never a network. */
+export function isAdminHost(host: string | null | undefined): boolean {
+  return !!host && bare(host) === `admin.${ROOT_DOMAIN}`;
+}
+
 export function slugFromHost(host: string | null | undefined): string | null {
   if (!host) {
     return null;
   }
 
-  const name = host.toLowerCase().replace(/:\d+$/, "").replace(/\.$/, "");
+  const name = bare(host);
 
-  // The platform's own site, not a network.
-  if (name === ROOT_DOMAIN || name === `www.${ROOT_DOMAIN}`) {
+  // The platform's own site and its dashboard, not networks.
+  if (name === ROOT_DOMAIN || name === `www.${ROOT_DOMAIN}` || name === `admin.${ROOT_DOMAIN}`) {
     return null;
   }
 
@@ -37,4 +44,15 @@ export function slugFromHost(host: string | null | undefined): string | null {
 /** The host the visitor typed, as passed on by the reverse proxy. */
 export function requestHost(headers: { get(name: string): string | null }): string | null {
   return headers.get("x-forwarded-host")?.split(",")[0]?.trim() || headers.get("host");
+}
+
+/**
+ * The address the visitor actually used, for building redirects. Behind a
+ * reverse proxy the server itself sees an internal address and plain http.
+ */
+export function publicUrl(path: string, headers: { get(name: string): string | null }, fallback: string): URL {
+  const host = requestHost(headers);
+  const proto = headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || new URL(fallback).protocol.replace(":", "");
+
+  return host ? new URL(path, `${proto}://${host}`) : new URL(path, fallback);
 }

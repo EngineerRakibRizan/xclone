@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Heart, Link2, MessageCircle, MoreHorizontal, Repeat2, Share, Trash2, type LucideIcon } from "lucide-react";
+import { Heart, Link2, MessageCircle, MoreHorizontal, Repeat2, Share, ShieldX, Trash2, type LucideIcon } from "lucide-react";
 import { x, RequestError } from "@/lib/client";
 import { count, cx, fullDate, timeAgo } from "@/lib/format";
 import type { Post, User } from "@/lib/types";
@@ -14,7 +14,7 @@ import { RichText } from "./rich-text";
 
 type Props = {
   post: Post;
-  viewer: Pick<User, "id">;
+  viewer: Pick<User, "id"> & { role?: string };
   /** Larger type for the post a thread page is about. */
   focused?: boolean;
   /** Draw a connector down to the next post in a reply chain. */
@@ -92,6 +92,8 @@ export function PostCard({ post: row, viewer, focused = false, connected = false
 
   const href = `/post/${post.id}`;
   const isOwn = post.author.id === viewer.id;
+  // A community's administrator can remove posts made inside it.
+  const canModerate = viewer.role === "network_admin" && !isOwn && post.is_shared === false;
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -167,6 +169,16 @@ export function PostCard({ post: row, viewer, focused = false, connected = false
     }
   }
 
+  async function moderate() {
+    setMenuOpen(false);
+    try {
+      await x(`/manage/posts/${post.id}`, { method: "DELETE" });
+      onDeleted?.(post.id);
+    } catch (error) {
+      setNotice(error instanceof RequestError ? error.message : "Couldn't remove the post. Try again.");
+    }
+  }
+
   function openThread(event: React.MouseEvent) {
     if (focused) return;
     const target = event.target as HTMLElement;
@@ -220,6 +232,11 @@ export function PostCard({ post: row, viewer, focused = false, connected = false
           {isOwn ? (
             <button role="menuitem" type="button" onClick={remove} className="flex w-full items-center gap-3 px-4 py-3 text-left font-semibold text-danger hover:bg-danger-soft">
               <Trash2 size={18} aria-hidden="true" /> Delete post
+            </button>
+          ) : null}
+          {canModerate ? (
+            <button role="menuitem" type="button" onClick={moderate} className="flex w-full items-center gap-3 px-4 py-3 text-left font-semibold text-danger hover:bg-danger-soft">
+              <ShieldX size={18} aria-hidden="true" /> Remove from community
             </button>
           ) : null}
         </div>

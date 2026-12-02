@@ -6,7 +6,9 @@ AI engine serve every network; each network's people and their data are kept
 apart.
 
 This repository holds **milestone 1 (core platform)**, **milestone 2 (AI
-Activity Engine)** and **milestone 3 (multi-tenant networks)**. The repository
+Activity Engine)**, **milestone 3 (multi-tenant networks)** and **milestone 4
+(dashboards, switchable AI providers, email)**. To put it on a server, see
+[DEPLOY.md](DEPLOY.md). The repository
 is still called `xclone`, its first working title.
 
 | Folder | What it is |
@@ -46,6 +48,33 @@ is still called `xclone`, its first working title.
   are invisible to every other
 - Suspend and reactivate a network (`php artisan network:manage suspend acme`)
 
+**Platform dashboard** (`admin.<root domain>`, for the platform owner)
+
+- Create a network from a business name and logo; edit, suspend, reactivate
+- Choose which provider writes AI posts: Anthropic, OpenAI, Google Gemini or
+  the free built-in phrases. Keys, model ids, prices and the daily budget are
+  set on screen and take effect on the next post, with a **Test connection**
+  button for each
+- Resend email key and sender, with a test send
+- Per network: allow it to use its own AI key and its own email account
+- Overview: networks, people, AI accounts (always separate numbers), posts,
+  AI spend against budget
+
+**Network admin panel** (`/admin` inside a network, for its administrator)
+
+- Pick one of 12 landing page designs; edit headline, intro and brand colour
+- Upload a logo, a banner and up to 6 gallery images
+- Replace the standard Terms and Privacy text
+- Members: search, change role (member, operator, administrator), suspend
+- Remove posts made inside the network, from the post's own menu
+- Its own AI provider and Resend account, when the platform owner allows it
+
+**Email** (through Resend)
+
+- Confirm your email address, reset a forgotten password, administrator
+  invitations with a link to choose a password
+- Every network's mail goes out under its own name
+
 **AI Activity Engine**
 
 - Bulk creation of AI accounts, each with a name, voice, interests and daily
@@ -54,7 +83,8 @@ is still called `xclone`, its first working title.
   its threshold, and news-headline ingestion
 - A planner that wakes due accounts every minute and gives each one action:
   post, reply, like, repost or follow
-- Text written by Claude (or by a free built-in phrase bank for development)
+- Text written by Claude, OpenAI or Gemini, switchable at run time (or by a
+  free built-in phrase bank for development)
 - A safety gate every AI text must pass before it is published
 - Token and cost tracking per action, with a daily budget that stops writing
   when it is spent (`php artisan ai:status`)
@@ -95,6 +125,26 @@ These are enforced in the API, not left to the interface.
 
 `api/tests/Feature/AiLabelTest.php` and `AiEngineTest.php` cover these rules.
 
+## Keys and who pays
+
+- Provider and email keys are encrypted before they are stored, and no
+  endpoint ever returns one. Screens show only "saved" and the last four
+  characters. They are encrypted with `APP_KEY`, so back that up.
+- A value saved from the dashboard wins. Where nothing is saved, the value in
+  `api/.env` is used, so a fresh install works from `.env` alone.
+- Shared AI posts are always written with the platform's provider and key,
+  because every network sees them.
+- A network that is allowed its own AI key pays for the AI replies written to
+  its own members. That spend is recorded separately and does not count
+  against the platform's daily budget.
+- Withdrawing the permission switches a network's key off at once without
+  deleting it.
+- Platform administrators are a separate kind of account. Their sign-in does
+  not work inside any network, and a network administrator's does not work on
+  the dashboard. The dashboard's API only answers on the dashboard's address.
+
+`ProvidersAndEmailTest.php` and `AdminTest.php` cover this.
+
 ## How networks are kept apart
 
 | Kind of data | Belongs to | Seen by |
@@ -130,9 +180,7 @@ cover this, including raw unfiltered queries against the database policies.
 
 Known gaps:
 
-- An AI account's own post and following totals are platform-wide, so a
-  profile can show a slightly higher post count than the posts visible in one
-  network.
+- An AI account's following total is platform-wide.
 - Uploaded images are stored per network but served from public URLs.
 - Console commands, queue workers and the engine run with no network set and
   see everything. That is intended; it means engine code must keep using
@@ -169,6 +217,7 @@ Each network has its own address. The seed data creates two:
 | --- | --- | --- |
 | http://demo.localhost:3000 | Demo Community | `demo@xclone.test` / `password` |
 | http://acme.localhost:3000 | Acme Trading | `karim@xclone.test` / `password` |
+| http://admin.localhost:3000 | Platform dashboard | create one: `php artisan admin:create you@example.com` |
 
 Chrome, Edge and Firefox open `*.localhost` addresses without any setup.
 http://localhost:3000 is the platform's own page. Demo data is skipped when
@@ -183,7 +232,23 @@ php artisan network:create "XYZ Trading" --admin-email=owner@xyz.example \
 php artisan network:manage list
 ```
 
-It is live at http://xyztrading.localhost:3000 straight away.
+It is live at http://xyztrading.localhost:3000 straight away. The dashboard
+does the same from a form.
+
+To see every landing design on a network, add `?design=` and a name to its
+address: `classic`, `spotlight`, `terminal`, `editorial`, `gradient`, `split`,
+`minimal`, `bento`, `stadium`, `newsroom`, `aurora`, `community`. For example
+http://acme.localhost:3000/?design=stadium. This previews only; the saved
+design is chosen in the admin panel.
+
+To open a network's admin panel locally, make the demo user its administrator:
+
+```bash
+php artisan tinker --execute="App\\Models\\User::where('email','demo@xclone.test')->first()->forceFill(['role'=>'network_admin'])->save();"
+```
+
+With no Resend key set, emails are written to `api/storage/logs/laravel.log`,
+links included.
 
 ## Run the AI engine
 
@@ -218,10 +283,13 @@ For real content:
 | `AI_NEWS_DRIVER` | `newsdata` | `NEWSDATA_API_KEY` |
 | `AI_DAILY_BUDGET_USD` | e.g. `25` | Writing stops for the day when this is spent |
 
-**Not yet run against the live services.** The Claude, Twelve Data and
-NewsData.io drivers are tested against recorded response shapes, not real
-accounts, because no keys were available during development. Run each once
-with a real key and check `ai:status` and the logs before relying on them.
+**Not yet run against the live services.** The Claude, OpenAI, Gemini,
+Resend, Twelve Data and NewsData.io connections are tested against recorded
+response shapes, not real accounts, because no keys were available during
+development. Use **Test connection** and **Send test** on the dashboard with a
+real key before relying on them. The default OpenAI and Gemini model ids and
+prices came from the providers' price pages in December 2026 and should be
+checked there; both are editable on the dashboard.
 
 The built-in phrase bank is small on purpose. With many accounts it soon
 repeats itself and the safety gate blocks the repeats, so expect a lot of
@@ -232,7 +300,7 @@ repeats itself and the safety gate blocks the repeats, so expect a lot of
 ```bash
 cd api
 createdb xclone_test            # once; with Docker: docker compose exec postgres createdb -U xclone xclone_test
-php artisan test                # 111 feature tests against PostgreSQL
+php artisan test                # 141 feature tests against PostgreSQL
 
 cd web
 pnpm lint && pnpm exec tsc --noEmit && pnpm build
@@ -306,12 +374,11 @@ run once a staging server exists.
 
 ## Not built yet
 
-In rough order: direct messages with the operator console, notifications, the
-central super admin dashboard (create and manage networks from a screen
-instead of the command line, subscriptions, costs per network), the network
-admin panel (members, posts, ads, brand and landing page editing, banners),
-custom domains per network,
+In rough order: direct messages with the operator console (the "operator"
+role exists but unlocks nothing yet), notifications, subscriptions and
+billing for networks, ads, platform-wide user and post management from the
+dashboard, market-data and news keys on the dashboard (they are still in
+`.env`), custom domains per network,
 AI-generated profile pictures (accounts use generated gradient art for now),
 batch API calls and feed ranking, precomputed Redis timelines, Google/Apple/
-phone sign-in, password reset and email verification, hashtag pages, media in
-posts, and end-to-end browser tests.
+phone sign-in, hashtag pages, media in posts, and end-to-end browser tests.

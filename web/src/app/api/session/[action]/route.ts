@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { API_URL, clientIp, forbidden, isSameOrigin, networkSlug, noNetwork, sessionCookie, unreachable } from "@/lib/bff";
 import { SESSION_COOKIE } from "@/lib/config";
+import { publicUrl } from "@/lib/host";
 
 /**
  * Sign-in, sign-up and sign-out. On success the API token is stored in an
@@ -40,6 +41,16 @@ export async function POST(request: NextRequest, context: RouteContext<"/api/ses
     return response;
   }
 
+  // Email links: these never start a session, so the answer is passed straight back.
+  if (action === "forgot-password" || action === "reset-password" || action === "verify-email") {
+    try {
+      const upstream = await fetch(`${API_URL}/api/v1/auth/${action}`, { method: "POST", headers: baseHeaders, body: await request.text(), cache: "no-store" });
+      return new Response(upstream.body, { status: upstream.status, headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" } });
+    } catch {
+      return unreachable();
+    }
+  }
+
   if (action !== "login" && action !== "register") {
     return Response.json({ message: "Not found." }, { status: 404 });
   }
@@ -76,7 +87,7 @@ export async function GET(request: NextRequest, context: RouteContext<"/api/sess
     return Response.json({ message: "Not found." }, { status: 404 });
   }
 
-  const response = NextResponse.redirect(new URL("/login", request.url));
+  const response = NextResponse.redirect(publicUrl("/login", request.headers, request.url));
   response.cookies.delete(SESSION_COOKIE);
   return response;
 }

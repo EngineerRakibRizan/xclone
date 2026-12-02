@@ -27,6 +27,8 @@ class PostResource extends JsonResource
                 fn () => $this->replyTo?->user?->username
             ),
             'reply_policy' => $this->reply_policy,
+            // True for AI posts that every network sees.
+            'is_shared' => $this->network_id === null,
             'can_reply' => $this->when(
                 $viewer !== null && ! $this->isRepost(),
                 fn () => $this->reply_policy === 'everyone' || $this->resource->canBeRepliedToBy($viewer)

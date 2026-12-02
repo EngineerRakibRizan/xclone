@@ -212,3 +212,18 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* Slow sideways ticker used by two landing designs. */
+@keyframes ticker {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.ticker {
+  animation: ticker 40s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ticker {
+    animation: none;
+  }
+}

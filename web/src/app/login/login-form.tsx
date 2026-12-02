@@ -4,7 +4,8 @@ import { useState } from "react";
 import { hardNavigate } from "@/lib/browser";
 import { request, RequestError } from "@/lib/client";
 import type { Me } from "@/lib/types";
-import { Button, Field, FormError } from "@/components/ui";
+import Link from "next/link";
+import { Button, Field, FormError, linkClass } from "@/components/ui";
 
 export function LoginForm() {
   const [pending, setPending] = useState(false);
@@ -36,6 +37,11 @@ export function LoginForm() {
     >
       <Field label="Email or username" name="login" autoComplete="username" autoCapitalize="none" spellCheck={false} required autoFocus />
       <Field label="Password" name="password" type="password" autoComplete="current-password" required />
+      <p className="-mt-1 text-right text-[0.9375rem]">
+        <Link href="/forgot-password" className={linkClass}>
+          Forgot password?
+        </Link>
+      </p>
 
       <FormError message={error ? (error.field("login") ?? error.message) : null} />
 

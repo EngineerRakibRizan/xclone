@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { API_URL, clientIp, forbidden, isSameOrigin, networkSlug, noNetwork, unreachable } from "@/lib/bff";
+import { API_URL, apiPath, forbidden, isSameOrigin, networkSlug, noNetwork, relay } from "@/lib/bff";
 import { SESSION_COOKIE } from "@/lib/config";
 
 /**
@@ -23,42 +23,13 @@ async function forward(request: NextRequest, context: RouteContext<"/api/x/[...p
   }
 
   const { path } = await context.params;
-  const target = `${API_URL}/api/v1/${path.map(encodeURIComponent).join("/")}${request.nextUrl.search}`;
-
-  const headers = new Headers({ Accept: "application/json", Authorization: `Bearer ${token}`, "X-Network": network });
-  const contentType = request.headers.get("content-type");
-  if (contentType) headers.set("Content-Type", contentType);
-  const ip = clientIp(request);
-  if (ip) headers.set("X-Forwarded-For", ip);
-
-  const hasBody = request.method !== "GET" && request.method !== "DELETE";
-
-  let upstream: Response;
-  try {
-    upstream = await fetch(target, {
-      method: request.method,
-      headers,
-      body: hasBody ? await request.arrayBuffer() : undefined,
-      cache: "no-store",
-    });
-  } catch {
-    return unreachable();
+  const safe = apiPath(path);
+  if (!safe) {
+    return Response.json({ message: "Not found." }, { status: 404 });
   }
+  const target = `${API_URL}/api/v1/${safe}${request.nextUrl.search}`;
 
-  const response = new Response(upstream.body, {
-    status: upstream.status,
-    headers: {
-      "Content-Type": upstream.headers.get("content-type") ?? "application/json",
-      "Cache-Control": "private, no-store",
-    },
-  });
-
-  if (upstream.status === 401) {
-    // Token expired or revoked: drop the cookie so the app shows the sign-in page.
-    response.headers.append("Set-Cookie", `${SESSION_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`);
-  }
-
-  return response;
+  return relay(request, target, { Authorization: `Bearer ${token}`, "X-Network": network }, SESSION_COOKIE, path[0] === "manage" ? `network:${network}` : undefined);
 }
 
 export { forward as GET, forward as POST, forward as PUT, forward as PATCH, forward as DELETE };

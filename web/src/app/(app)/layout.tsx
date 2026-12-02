@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { BottomNav, SideNav } from "@/components/nav";
 import { RailSearch } from "@/components/rail-search";
-import { NavAccount, SuggestionsCard, TrendsCard } from "@/components/rails";
+import { AdminNavLink, NavAccount, SuggestionsCard, TrendsCard } from "@/components/rails";
 import { RowSkeletons } from "@/components/skeletons";
 
 /**
@@ -20,6 +20,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <div className="mx-auto flex min-h-dvh w-full max-w-[1265px] justify-center">
       <header className="sticky top-0 hidden h-dvh w-[72px] shrink-0 sm:block xl:w-[275px]">
         <SideNav
+          extra={
+            <Suspense fallback={null}>
+              <AdminNavLink />
+            </Suspense>
+          }
           account={
             <Suspense fallback={<div className="skeleton m-3 size-10 !rounded-full" />}>
               <NavAccount />

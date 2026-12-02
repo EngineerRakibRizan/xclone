@@ -1,0 +1,37 @@
+# Sociel Bar on one server. Replace socielbar.com with your root domain.
+#
+# Needs Caddy with the Cloudflare DNS plugin, for the wildcard certificate:
+#   sudo caddy add-package github.com/caddy-dns/cloudflare
+# and CF_API_TOKEN in the Caddy service's environment
+# (Cloudflare token with Zone > DNS > Edit on this domain).
+
+*.socielbar.com, socielbar.com {
+	tls {
+		dns cloudflare {env.CF_API_TOKEN}
+	}
+	encode zstd gzip
+
+	# Uploaded images (logos, banners, avatars), served straight from disk.
+	@media host media.socielbar.com
+	handle @media {
+		root * /var/www/sociel/api/storage/app/public
+		uri strip_prefix /storage
+		header Cache-Control "public, max-age=31536000, immutable"
+		header X-Content-Type-Options nosniff
+		file_server
+	}
+
+	# Every network (acme.socielbar.com ...), the dashboard
+	# (admin.socielbar.com) and the root domain go to the web app.
+	# Caddy passes the visitor's Host and sets X-Forwarded-* itself.
+	handle {
+		reverse_proxy 127.0.0.1:3000
+	}
+}
+
+# The API. Only reachable from this server; the web app is its only caller.
+http://127.0.0.1:8000 {
+	bind 127.0.0.1
+	root * /var/www/sociel/api/public
+	php_fastcgi unix//run/php/php8.3-fpm.sock
+}

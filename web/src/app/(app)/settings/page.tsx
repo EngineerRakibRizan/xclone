@@ -4,6 +4,7 @@ import { getMe } from "@/lib/api";
 import { PageHeader } from "@/components/page-header";
 import { RowSkeletons } from "@/components/skeletons";
 import { ThemePicker } from "@/components/theme";
+import { ConfirmEmail } from "./confirm-email";
 import { ProfileForm } from "./profile-form";
 import { SignOutButton } from "./sign-out-button";
 
@@ -43,5 +44,10 @@ export default function SettingsPage() {
 
 async function Profile() {
   const me = await getMe();
-  return <ProfileForm me={me} />;
+  return (
+    <>
+      {me.email_verified ? null : <ConfirmEmail email={me.email} />}
+      <ProfileForm me={me} />
+    </>
+  );
 }
