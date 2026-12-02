@@ -21,6 +21,16 @@ final readonly class GenerationRequest
         public ?Post $replyTo = null,
     ) {}
 
+    /** A harmless request used to prove that a provider key and model work. */
+    public static function connectionTest(): self
+    {
+        $persona = new User(['name' => 'Connection Test', 'username' => 'connection_test']);
+        $persona->is_ai = true;
+        $persona->ai_profile = ['voice' => 'plain and friendly', 'primary_interest' => 'general-discussion'];
+
+        return new self($persona, 'general-discussion');
+    }
+
     public function isReply(): bool
     {
         return $this->replyTo !== null;

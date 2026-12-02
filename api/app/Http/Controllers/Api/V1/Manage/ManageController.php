@@ -1,0 +1,213 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1\Manage;
+
+use App\Ai\Text\GenerationFailed;
+use App\Ai\Text\TextGenerators;
+use App\Http\Controllers\Controller;
+use App\Mail\Mailer;
+use App\Mail\MailFailed;
+use App\Models\Post;
+use App\Models\User;
+use App\Networks\NetworkEditor;
+use App\Social\PostPublisher;
+use App\Tenancy\CurrentNetwork;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
+
+/**
+ * What a network's own administrator can do. Every action here is limited
+ * to the network the request is for; nothing reaches another network or the
+ * shared AI accounts.
+ */
+class ManageController extends Controller
+{
+    public function __construct(private CurrentNetwork $current, private NetworkEditor $editor) {}
+
+    public function overview(): JsonResponse
+    {
+        $id = $this->current->id();
+        $week = now()->subDays(7);
+
+        return response()->json(['data' => [
+            'people' => DB::table('users')->where('network_id', $id)->count(),
+            'people_new_7d' => DB::table('users')->where('network_id', $id)->where('created_at', '>=', $week)->count(),
+            'suspended' => DB::table('users')->where('network_id', $id)->whereNotNull('suspended_at')->count(),
+            'posts_7d' => DB::table('posts')->where('network_id', $id)->where('is_ai', false)->whereNull('deleted_at')->where('created_at', '>=', $week)->count(),
+            'ai_replies_7d' => DB::table('posts')->where('network_id', $id)->where('is_ai', true)->whereNull('deleted_at')->where('created_at', '>=', $week)->count(),
+            'own_key_cost_30d' => round((float) DB::table('ai_actions')->where('network_id', $id)->where('own_key', true)->where('created_at', '>=', now()->subDays(30))->sum('cost_usd'), 4),
+        ]]);
+    }
+
+    public function network(): JsonResponse
+    {
+        return response()->json(['data' => $this->payload()]);
+    }
+
+    public function updateNetwork(Request $request): JsonResponse
+    {
+        $this->editor->updateContent($this->current->get(), $request->validate(NetworkEditor::contentRules()));
+
+        return response()->json(['data' => $this->payload()]);
+    }
+
+    public function storeImage(Request $request, string $kind): JsonResponse
+    {
+        $request->validate(NetworkEditor::imageRules($kind));
+
+        try {
+            $this->editor->storeImage($this->current->get(), $kind, $request->file('image'));
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['image' => $e->getMessage()]);
+        }
+
+        return response()->json(['data' => $this->payload()]);
+    }
+
+    public function removeImage(Request $request, string $kind): JsonResponse
+    {
+        $this->editor->removeImage($this->current->get(), $kind, $request->has('index') ? (int) $request->query('index') : null);
+
+        return response()->json(['data' => $this->payload()]);
+    }
+
+    public function updateIntegrations(Request $request): JsonResponse
+    {
+        try {
+            $this->editor->updateIntegrations($this->current->get(), $request->validate(NetworkEditor::integrationRules()));
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['message' => $e->getMessage()], 403);
+        }
+
+        return response()->json(['data' => $this->payload()]);
+    }
+
+    public function testAi(TextGenerators $generators): JsonResponse
+    {
+        $network = $this->current->get();
+
+        if (! $network->usesOwnAiKey()) {
+            return response()->json(['ok' => false, 'message' => 'Save a provider and key first.'], 422);
+        }
+
+        try {
+            $result = $generators->test($network->ai_provider, $network->ai_key, $network->ai_model);
+        } catch (GenerationFailed $e) {
+            return response()->json(['ok' => false, 'message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['ok' => true, 'text' => $result->text, 'model' => $result->model]);
+    }
+
+    public function testEmail(Request $request, Mailer $mailer): JsonResponse
+    {
+        $network = $this->current->get();
+
+        if (! $network->usesOwnMailKey()) {
+            return response()->json(['ok' => false, 'message' => 'Save a Resend key and a sender address first.'], 422);
+        }
+
+        try {
+            // Only ever to the administrator's own address.
+            $mailer->test($network->mail_key, $network->mail_from_address, $network->mail_from_name ?: $network->name, $request->user()->getAttributes()['email']);
+        } catch (MailFailed $e) {
+            return response()->json(['ok' => false, 'message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function members(Request $request): JsonResponse
+    {
+        $search = trim((string) $request->query('q'));
+        $like = '%'.addcslashes($search, '%_\\').'%';
+
+        $members = User::query()
+            ->where('network_id', $this->current->id())
+            ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q
+                ->where('name', 'ilike', $like)->orWhere('username', 'ilike', $like)->orWhere('email', 'ilike', $like)))
+            ->orderByDesc('id')
+            ->paginate(30);
+
+        return response()->json([
+            'data' => $members->getCollection()->map(fn (User $user) => $this->member($user)),
+            'meta' => ['total' => $members->total(), 'page' => $members->currentPage(), 'last_page' => $members->lastPage()],
+        ]);
+    }
+
+    public function updateMember(Request $request, int $id): JsonResponse
+    {
+        // Members of this network only: never a shared AI account.
+        $member = User::query()->where('network_id', $this->current->id())->findOrFail($id);
+
+        $data = $request->validate([
+            'role' => ['sometimes', Rule::in(['user', 'operator', 'network_admin'])],
+            'suspended' => ['sometimes', 'boolean'],
+        ]);
+
+        if ($member->id === $request->user()->id) {
+            throw ValidationException::withMessages(['role' => 'You cannot change your own role or suspend yourself.']);
+        }
+
+        if (isset($data['role'])) {
+            $member->role = $data['role'];
+        }
+
+        if (array_key_exists('suspended', $data)) {
+            $member->suspended_at = $data['suspended'] ? ($member->suspended_at ?? now()) : null;
+
+            if ($data['suspended']) {
+                $member->tokens()->delete();
+            }
+        }
+
+        $member->save();
+
+        return response()->json(['data' => $this->member($member)]);
+    }
+
+    /** Remove a post made inside this network. Shared AI posts are not the network's to delete. */
+    public function destroyPost(int $id, PostPublisher $publisher): JsonResponse
+    {
+        $post = Post::query()->where('network_id', $this->current->id())->findOrFail($id);
+        $publisher->delete($post);
+
+        return response()->json(['message' => 'Post removed.']);
+    }
+
+    /** @return array<string, mixed> */
+    private function payload(): array
+    {
+        $network = $this->current->get()->fresh();
+
+        return [
+            ...NetworkEditor::content($network),
+            'headline_custom' => $network->headline,
+            'intro_custom' => $network->intro,
+            'terms_text' => $network->terms_text,
+            'privacy_text' => $network->privacy_text,
+            'templates' => config('xclone.landing_templates'),
+            'integrations' => NetworkEditor::integrations($network),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function member(User $user): array
+    {
+        return [
+            'id' => $user->id,
+            'name' => $user->name,
+            'username' => $user->username,
+            'email' => $user->getAttributes()['email'],
+            'role' => $user->role,
+            'suspended' => $user->suspended_at !== null,
+            'email_verified' => $user->email_verified_at !== null,
+            'posts_count' => (int) $user->posts_count,
+            'joined_at' => $user->created_at?->toIso8601String(),
+        ];
+    }
+}

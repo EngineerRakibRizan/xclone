@@ -107,6 +107,12 @@ class User extends Authenticatable
         return (int) $this->followers_count + (int) ($this->getAttributes()['net_followers'] ?? 0);
     }
 
+    /** Posts as seen from the current network (see displayFollowers). */
+    public function displayPosts(): int
+    {
+        return (int) $this->posts_count + (int) ($this->getAttributes()['net_posts'] ?? 0);
+    }
+
     /** Every follower counted in user_network_stats is a person. */
     public function displayHumanFollowers(): int
     {
@@ -126,12 +132,16 @@ class User extends Authenticatable
             $query->select('users.*');
         }
 
-        return $query->selectSub(
-            DB::table('user_network_stats')->select('followers_count')
-                ->whereColumn('user_network_stats.user_id', 'users.id')
-                ->where('user_network_stats.network_id', $networkId)->limit(1),
-            'net_followers'
-        );
+        foreach (['followers', 'posts'] as $kind) {
+            $query->selectSub(
+                DB::table('user_network_stats')->select("{$kind}_count")
+                    ->whereColumn('user_network_stats.user_id', 'users.id')
+                    ->where('user_network_stats.network_id', $networkId)->limit(1),
+                "net_{$kind}"
+            );
+        }
+
+        return $query;
     }
 
     public function posts(): HasMany

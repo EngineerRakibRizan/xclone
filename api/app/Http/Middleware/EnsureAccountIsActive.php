@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
 use App\Tenancy\CurrentNetwork;
 use Closure;
 use Illuminate\Http\Request;
@@ -13,8 +14,9 @@ class EnsureAccountIsActive
     {
         $user = $request->user();
 
-        // A token is only good on the network its account belongs to.
-        if ($user && $user->network_id !== app(CurrentNetwork::class)->id()) {
+        // A token is only good on the network its account belongs to. A
+        // platform administrator's token is not a member's token at all.
+        if ($user && (! $user instanceof User || $user->network_id !== app(CurrentNetwork::class)->id())) {
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
 

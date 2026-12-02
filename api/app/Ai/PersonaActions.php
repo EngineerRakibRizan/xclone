@@ -6,7 +6,7 @@ use App\Ai\Cost\CostGovernor;
 use App\Ai\Safety\SafetyGate;
 use App\Ai\Text\GenerationFailed;
 use App\Ai\Text\GenerationRequest;
-use App\Ai\Text\TextGenerator;
+use App\Ai\Text\TextGenerators;
 use App\Models\AiAction;
 use App\Models\Event;
 use App\Models\Interest;
@@ -35,7 +35,7 @@ class PersonaActions
     private const MAX_POSTS_PER_EVENT = 12;
 
     public function __construct(
-        private TextGenerator $generator,
+        private TextGenerators $generators,
         private SafetyGate $gate,
         private CostGovernor $governor,
         private PostPublisher $publisher,
@@ -78,10 +78,6 @@ class PersonaActions
 
     public function reply(User $persona): AiAction
     {
-        if (! $this->governor->hasBudget()) {
-            return $this->log($persona, 'reply', AiAction::SKIPPED, 'budget');
-        }
-
         // Politics accounts report headlines. They do not join arguments.
         if (($persona->ai_profile['primary_interest'] ?? null) === Interest::POLITICS) {
             return $this->log($persona, 'reply', AiAction::SKIPPED, 'politics_no_reply');
@@ -183,8 +179,16 @@ class PersonaActions
     /** Generate, check, publish; log whichever way it ends. */
     private function write(User $persona, string $type, GenerationRequest $request): AiAction
     {
+        // A reply inside a network may be written with that network's own
+        // key; everything else uses the platform's and its budget.
+        [$generator, $ownKey] = $this->generators->for($request->replyTo?->network_id);
+
+        if (! $ownKey && ! $this->governor->hasBudget()) {
+            return $this->log($persona, $type, AiAction::SKIPPED, 'budget', event: $request->event, target: $request->replyTo);
+        }
+
         try {
-            $result = $this->generator->generate($request);
+            $result = $generator->generate($request);
         } catch (GenerationFailed $e) {
             report($e);
 
@@ -197,6 +201,7 @@ class PersonaActions
             'output_tokens' => $result->outputTokens,
             'cache_read_tokens' => $result->cacheReadTokens,
             'cost_usd' => $this->governor->costOf($result),
+            'own_key' => $ownKey,
         ];
 
         $verdict = $this->gate->check($result->text, $persona);

@@ -17,6 +17,7 @@ class MeResource extends UserResource
     {
         return array_merge(parent::toArray($request), [
             'email' => $this->email,
+            'email_verified' => $this->email_verified_at !== null,
             'language' => $this->language,
             'role' => $this->role,
             'onboarded' => $this->onboarded_at !== null,

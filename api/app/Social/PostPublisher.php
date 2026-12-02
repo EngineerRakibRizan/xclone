@@ -43,7 +43,7 @@ class PostPublisher
                 $post->hashtags()->attach(Hashtag::query()->whereIn('tag', $tags)->pluck('id'));
             }
 
-            DB::table('users')->where('id', $author->id)->increment('posts_count');
+            $this->counters->bumpPosts($author, $post->network_id, 1);
 
             if ($parent) {
                 $this->counters->bumpPost($parent, 'replies_count', 1, $post->network_id);
@@ -63,8 +63,9 @@ class PostPublisher
                 $this->counters->bumpPost($parent, 'replies_count', -1, $post->network_id);
             }
 
-            DB::table('users')->where('id', $post->user_id)
-                ->update(['posts_count' => DB::raw('GREATEST(posts_count - 1, 0)')]);
+            if ($author = User::query()->find($post->user_id)) {
+                $this->counters->bumpPosts($author, $post->network_id, -1);
+            }
 
             $post->delete();
         });

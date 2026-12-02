@@ -42,6 +42,27 @@ class NetworkCounters
             ->update([$column => DB::raw("GREATEST({$column} + ".(int) $delta.', 0)')]);
     }
 
+    /**
+     * An account's post total. What a shared AI account writes inside one
+     * network (a reply to a member) is counted for that network only, so its
+     * profile never shows more posts than the network can see.
+     */
+    public function bumpPosts(User $author, ?int $postNetworkId, int $delta): void
+    {
+        if ($author->network_id === null && $postNetworkId !== null) {
+            DB::statement(
+                'insert into user_network_stats (user_id, network_id, posts_count) values (?, ?, GREATEST(?, 0))
+                 on conflict (user_id, network_id) do update set posts_count = GREATEST(user_network_stats.posts_count + ?, 0)',
+                [$author->id, $postNetworkId, $delta, $delta]
+            );
+
+            return;
+        }
+
+        DB::table('users')->where('id', $author->id)
+            ->update(['posts_count' => DB::raw('GREATEST(posts_count + '.(int) $delta.', 0)')]);
+    }
+
     public function bumpFollowers(User $target, User $follower, int $delta): void
     {
         // A person following a shared AI account: counted for their network only.

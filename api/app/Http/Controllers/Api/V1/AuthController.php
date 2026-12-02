@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Auth\AccountEmails;
+use App\Auth\EmailTokens;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\MeResource;
 use App\Models\User;
@@ -16,7 +18,7 @@ use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
-    public function register(Request $request, CurrentNetwork $current): JsonResponse
+    public function register(Request $request, CurrentNetwork $current, AccountEmails $emails): JsonResponse
     {
         $minAge = config('xclone.min_age');
 
@@ -64,6 +66,8 @@ class AuthController extends Controller
         $user->network_id = $current->id();
         $user->save();
 
+        $emails->confirmAddress($user);
+
         return response()->json([
             'user' => new MeResource($user),
             'token' => $user->createToken('web')->plainTextToken,
@@ -106,5 +110,73 @@ class AuthController extends Controller
         $request->user()->currentAccessToken()->delete();
 
         return response()->json(['message' => 'Signed out.']);
+    }
+
+    /**
+     * Always answers the same way, so nobody can use this to find out
+     * whether an email address has an account here.
+     */
+    public function forgotPassword(Request $request, CurrentNetwork $current, AccountEmails $emails): JsonResponse
+    {
+        $data = $request->validate(['email' => ['required', 'string', 'email', 'max:255']]);
+
+        $user = User::query()
+            ->where('network_id', $current->id())
+            ->where('email', mb_strtolower($data['email']))
+            ->whereNull('suspended_at')
+            ->first();
+
+        if ($user) {
+            $emails->resetPassword($user);
+        }
+
+        return response()->json(['message' => 'If that address has an account, a reset link is on its way.']);
+    }
+
+    /** Sets a new password from a reset link or an administrator invitation. */
+    public function resetPassword(Request $request, EmailTokens $tokens): JsonResponse
+    {
+        $data = $request->validate([
+            'token' => ['required', 'string', 'size:64'],
+            'password' => ['required', 'string', Password::min(8)],
+        ]);
+
+        $user = $tokens->consume($data['token'], [EmailTokens::RESET, EmailTokens::INVITE]);
+
+        if (! $user) {
+            throw ValidationException::withMessages(['token' => 'This link has expired or was already used. Ask for a new one.']);
+        }
+
+        // The link reached their inbox, so the address is theirs.
+        $user->forceFill(['password' => $data['password'], 'email_verified_at' => $user->email_verified_at ?? now()])->save();
+
+        // Sign out everywhere: whoever knew the old password is locked out.
+        $user->tokens()->delete();
+
+        return response()->json(['message' => 'Password changed. Sign in with your new password.']);
+    }
+
+    public function verifyEmail(Request $request, EmailTokens $tokens): JsonResponse
+    {
+        $data = $request->validate(['token' => ['required', 'string', 'size:64']]);
+
+        $user = $tokens->consume($data['token'], [EmailTokens::VERIFY]);
+
+        if (! $user) {
+            throw ValidationException::withMessages(['token' => 'This link has expired or was already used.']);
+        }
+
+        $user->forceFill(['email_verified_at' => now()])->save();
+
+        return response()->json(['message' => 'Email address confirmed.']);
+    }
+
+    public function resendVerification(Request $request, AccountEmails $emails): JsonResponse
+    {
+        if (! $request->user()->email_verified_at) {
+            $emails->confirmAddress($request->user());
+        }
+
+        return response()->json(['message' => 'Confirmation email sent.']);
     }
 }

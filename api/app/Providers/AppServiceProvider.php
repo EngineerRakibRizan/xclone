@@ -9,9 +9,9 @@ use App\Ai\Market\TwelveDataMarketData;
 use App\Ai\News\NewsDataNews;
 use App\Ai\News\NewsProvider;
 use App\Ai\News\NullNews;
-use App\Ai\Text\AnthropicGenerator;
-use App\Ai\Text\TemplateGenerator;
 use App\Ai\Text\TextGenerator;
+use App\Ai\Text\TextGenerators;
+use App\Platform\Settings;
 use App\Tenancy\CurrentNetwork;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Middleware\TrustProxies;
@@ -28,11 +28,11 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(CurrentNetwork::class);
 
         // AI engine drivers, chosen in config/ai.php.
-        $this->app->singleton(TextGenerator::class, fn () => match (config('ai.text.driver')) {
-            'anthropic' => new AnthropicGenerator(config('ai.text.anthropic')),
-            'template' => new TemplateGenerator,
-            default => throw new InvalidArgumentException('Unknown AI_TEXT_DRIVER ['.config('ai.text.driver').'].'),
-        });
+        // Not a singleton: the platform owner can change provider, key or
+        // model from the dashboard at any time, and the next text written
+        // must use the new choice.
+        $this->app->scoped(Settings::class);
+        $this->app->bind(TextGenerator::class, fn ($app) => $app->make(TextGenerators::class)->buildPlatform());
 
         $this->app->singleton(MarketDataProvider::class, fn () => match (config('ai.market.driver')) {
             'twelvedata' => new TwelveDataMarketData(config('ai.market.twelvedata.key')),

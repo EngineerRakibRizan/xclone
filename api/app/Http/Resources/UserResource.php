@@ -32,7 +32,7 @@ class UserResource extends JsonResource
             'followers_count' => $this->resource->displayFollowers(),
             'human_followers_count' => $this->resource->displayHumanFollowers(),
             'following_count' => (int) $this->following_count,
-            'posts_count' => (int) $this->posts_count,
+            'posts_count' => $this->resource->displayPosts(),
             'joined_at' => $this->created_at?->toIso8601String(),
             'viewer_follows' => $this->when(
                 array_key_exists('viewer_follows', $attributes),

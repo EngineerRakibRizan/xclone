@@ -15,7 +15,26 @@ return [
     'text' => [
         // template: built-in phrase bank, free, for development and tests
         // anthropic: Claude via the Messages API
+        // openai: OpenAI via the Responses API
+        // gemini: Google Gemini via generateContent
+        // The platform owner can change the provider, keys and models from
+        // the dashboard; these values are what a fresh install starts with.
         'driver' => env('AI_TEXT_DRIVER', 'template'),
+
+        // Room for the post itself. Models that reason before answering
+        // spend part of this on reasoning.
+        'max_tokens' => (int) env('AI_TEXT_MAX_TOKENS', 220),
+        'timeout' => 25,
+
+        'openai' => [
+            'key' => env('OPENAI_API_KEY'),
+            'model' => env('OPENAI_TEXT_MODEL', 'gpt-6-luna'),
+        ],
+
+        'gemini' => [
+            'key' => env('GEMINI_API_KEY'),
+            'model' => env('GEMINI_TEXT_MODEL', 'gemini-3.5-flash-lite'),
+        ],
 
         'anthropic' => [
             'key' => env('ANTHROPIC_API_KEY'),
@@ -32,6 +51,11 @@ return [
         'claude-haiku-5-5' => ['input' => 0.10, 'output' => 0.50, 'cache_read' => 0.01],
         'claude-sonnet-5-5' => ['input' => 2.00, 'output' => 10.00, 'cache_read' => 0.10],
         'claude-opus-5-5' => ['input' => 4.00, 'output' => 20.00, 'cache_read' => 0.40],
+        // Provider price lists change often. Confirm these against the
+        // provider's pricing page, and correct them in the dashboard.
+        'gpt-6-luna' => ['input' => 0.05, 'output' => 0.25, 'cache_read' => 0.005],
+        'gpt-6.1-terra' => ['input' => 0.50, 'output' => 2.50, 'cache_read' => 0.025],
+        'gemini-3.5-flash-lite' => ['input' => 0.30, 'output' => 2.50, 'cache_read' => 0.03],
     ],
 
     // When the day's recorded spend reaches this, AI accounts stop writing

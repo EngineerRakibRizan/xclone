@@ -2,8 +2,10 @@
 
 namespace App\Networks;
 
+use App\Auth\AccountEmails;
 use App\Models\Network;
 use App\Models\User;
+use App\Tenancy\NetworkScope;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -32,7 +34,7 @@ class NetworkProvisioner
 
     /**
      * @param  array{slug?: ?string, accent_color?: ?string, headline?: ?string, intro?: ?string,
-     *               logo?: ?string, admin_name?: ?string, admin_email?: ?string}  $options
+     *               logo?: ?string, landing_template?: ?string, admin_name?: ?string, admin_email?: ?string}  $options
      * @return array{network: Network, admin: ?User, admin_password: ?string}
      */
     public function create(string $name, array $options = []): array
@@ -57,15 +59,21 @@ class NetworkProvisioner
             throw new InvalidArgumentException('The administrator email address is not valid.');
         }
 
+        $template = $options['landing_template'] ?? 'classic';
+        if (! in_array($template, config('xclone.landing_templates'), true)) {
+            throw new InvalidArgumentException("There is no landing design called [{$template}].");
+        }
+
         $logo = ! empty($options['logo']) ? $this->validateLogo($options['logo']) : null;
 
-        return DB::transaction(function () use ($name, $slug, $accent, $options, $adminEmail, $logo) {
+        return DB::transaction(function () use ($name, $slug, $accent, $options, $adminEmail, $logo, $template) {
             $network = Network::create([
                 'name' => $name,
                 'slug' => $slug,
                 'accent_color' => $accent ?? self::PALETTE[crc32($slug) % count(self::PALETTE)],
                 'headline' => $options['headline'] ?? null,
                 'intro' => $options['intro'] ?? null,
+                'landing_template' => $template,
             ]);
 
             if ($logo) {
@@ -75,7 +83,7 @@ class NetworkProvisioner
             }
 
             [$admin, $password] = $adminEmail
-                ? $this->createAdmin($network, $adminEmail, $options['admin_name'] ?? null)
+                ? $this->addAdministrator($network, $adminEmail, $options['admin_name'] ?? null)
                 : [null, null];
 
             return ['network' => $network, 'admin' => $admin, 'admin_password' => $password];
@@ -156,9 +164,25 @@ class NetworkProvisioner
         return in_array($slug, self::RESERVED, true);
     }
 
-    /** @return array{0: User, 1: string} the account and its one-time password */
-    private function createAdmin(Network $network, string $email, ?string $name): array
+    /**
+     * Create a network administrator and email them a link to choose their
+     * password. The generated password is also returned, for the command
+     * line, where no email may be configured yet.
+     *
+     * @return array{0: User, 1: string} the account and its one-time password
+     */
+    public function addAdministrator(Network $network, string $email, ?string $name = null): array
     {
+        $email = mb_strtolower(trim($email));
+
+        if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new InvalidArgumentException('The administrator email address is not valid.');
+        }
+
+        if (User::query()->withoutGlobalScope(NetworkScope::class)->where('network_id', $network->id)->where('email', $email)->exists()) {
+            throw new InvalidArgumentException('That email address already has an account in this network.');
+        }
+
         $password = Str::password(16, symbols: false);
         $handle = Str::of(Str::before($email, '@'))->lower()->replaceMatches('/[^a-z0-9_]+/', '_')->limit(14, '')->trim('_')->toString();
 
@@ -173,6 +197,8 @@ class NetworkProvisioner
         $admin->role = 'network_admin';
         $admin->onboarded_at = now();
         $admin->save();
+
+        app(AccountEmails::class)->inviteAdministrator($admin);
 
         return [$admin, $password];
     }

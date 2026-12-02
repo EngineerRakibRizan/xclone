@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Middleware\EnsureAccountIsActive;
+use App\Http\Middleware\EnsureNetworkAdmin;
+use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\SetNetwork;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
@@ -19,6 +21,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'active' => EnsureAccountIsActive::class,
             'network' => SetNetwork::class,
+            'network.admin' => EnsureNetworkAdmin::class,
+            'platform.admin' => EnsurePlatformAdmin::class,
         ]);
 
         // The network must be known before the sign-in token is checked, so

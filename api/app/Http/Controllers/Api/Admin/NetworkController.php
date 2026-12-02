@@ -1,0 +1,211 @@
+<?php
+
+namespace App\Http\Controllers\Api\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Network;
+use App\Models\User;
+use App\Networks\NetworkEditor;
+use App\Networks\NetworkProvisioner;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
+
+class NetworkController extends Controller
+{
+    public function __construct(private NetworkProvisioner $provisioner, private NetworkEditor $editor) {}
+
+    public function index(Request $request): JsonResponse
+    {
+        $search = trim((string) $request->query('q'));
+
+        $networks = Network::query()
+            ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q
+                ->where('name', 'ilike', '%'.addcslashes($search, '%_\\').'%')
+                ->orWhere('slug', 'ilike', '%'.addcslashes($search, '%_\\').'%')))
+            ->orderByDesc('id')
+            ->paginate(50);
+
+        $ids = $networks->pluck('id');
+        $people = DB::table('users')->whereIn('network_id', $ids)->groupBy('network_id')
+            ->selectRaw('network_id, count(*) as total')->pluck('total', 'network_id');
+        $posts = DB::table('posts')->whereIn('network_id', $ids)->whereNull('deleted_at')->groupBy('network_id')
+            ->selectRaw('network_id, count(*) as total')->pluck('total', 'network_id');
+
+        return response()->json([
+            'data' => $networks->getCollection()->map(fn (Network $network) => [
+                ...$this->summary($network),
+                'people_count' => (int) ($people[$network->id] ?? 0),
+                'posts_count' => (int) ($posts[$network->id] ?? 0),
+            ]),
+            'meta' => ['total' => $networks->total(), 'page' => $networks->currentPage(), 'last_page' => $networks->lastPage()],
+        ]);
+    }
+
+    /** Name in, working network out. Everything else is optional. */
+    public function store(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:80'],
+            'slug' => ['nullable', 'string', 'max:40'],
+            'accent_color' => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'headline' => ['nullable', 'string', 'max:120'],
+            'intro' => ['nullable', 'string', 'max:600'],
+            'landing_template' => ['nullable', Rule::in(config('xclone.landing_templates'))],
+            'admin_email' => ['nullable', 'email', 'max:255'],
+            'admin_name' => ['nullable', 'string', 'max:50'],
+            'logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:1024'],
+        ]);
+
+        try {
+            $result = $this->provisioner->create($data['name'], [
+                ...$data,
+                'logo' => $request->file('logo')?->getPathname(),
+            ]);
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['name' => $e->getMessage()]);
+        }
+
+        return response()->json([
+            'data' => $this->detail($result['network']),
+            'admin_invited' => $result['admin'] !== null,
+        ], 201);
+    }
+
+    public function show(int $id): JsonResponse
+    {
+        return response()->json(['data' => $this->detail(Network::query()->findOrFail($id))]);
+    }
+
+    public function update(Request $request, int $id): JsonResponse
+    {
+        $network = Network::query()->findOrFail($id);
+
+        $data = $request->validate([
+            ...NetworkEditor::contentRules(),
+            ...NetworkEditor::integrationRules(),
+            'name' => ['sometimes', 'string', 'min:2', 'max:80'],
+            'allow_own_ai_keys' => ['sometimes', 'boolean'],
+            'allow_own_email_keys' => ['sometimes', 'boolean'],
+        ]);
+
+        // Permissions first, so keys sent in the same request are accepted.
+        $network->forceFill(array_intersect_key($data, array_flip(['name', 'allow_own_ai_keys', 'allow_own_email_keys'])))->save();
+
+        $this->editor->updateContent($network, array_intersect_key($data, NetworkEditor::contentRules()));
+
+        try {
+            $this->editor->updateIntegrations($network, array_intersect_key($data, NetworkEditor::integrationRules()));
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['ai_key' => $e->getMessage()]);
+        }
+
+        return response()->json(['data' => $this->detail($network->fresh())]);
+    }
+
+    public function suspend(int $id): JsonResponse
+    {
+        $network = Network::query()->findOrFail($id);
+        $this->provisioner->suspend($network);
+
+        return response()->json(['data' => $this->detail($network->fresh())]);
+    }
+
+    public function reactivate(int $id): JsonResponse
+    {
+        $network = Network::query()->findOrFail($id);
+        $this->provisioner->reactivate($network);
+
+        return response()->json(['data' => $this->detail($network->fresh())]);
+    }
+
+    public function storeImage(Request $request, int $id, string $kind): JsonResponse
+    {
+        $network = Network::query()->findOrFail($id);
+        $request->validate(NetworkEditor::imageRules($kind));
+
+        try {
+            $this->editor->storeImage($network, $kind, $request->file('image'));
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['image' => $e->getMessage()]);
+        }
+
+        return response()->json(['data' => $this->detail($network->fresh())]);
+    }
+
+    public function removeImage(Request $request, int $id, string $kind): JsonResponse
+    {
+        $network = Network::query()->findOrFail($id);
+        $this->editor->removeImage($network, $kind, $request->has('index') ? (int) $request->query('index') : null);
+
+        return response()->json(['data' => $this->detail($network->fresh())]);
+    }
+
+    public function addAdministrator(Request $request, int $id): JsonResponse
+    {
+        $network = Network::query()->findOrFail($id);
+        $data = $request->validate([
+            'email' => ['required', 'email', 'max:255'],
+            'name' => ['nullable', 'string', 'max:50'],
+        ]);
+
+        try {
+            $this->provisioner->addAdministrator($network, $data['email'], $data['name'] ?? null);
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['email' => $e->getMessage()]);
+        }
+
+        return response()->json(['data' => $this->detail($network->fresh())], 201);
+    }
+
+    /** @return array<string, mixed> */
+    private function summary(Network $network): array
+    {
+        return [
+            'id' => $network->id,
+            'name' => $network->name,
+            'slug' => $network->slug,
+            'url' => $network->url(),
+            'status' => $network->status,
+            'logo_url' => $network->logoUrl(),
+            'accent_color' => $network->accent_color,
+            'landing_template' => $network->landing_template,
+            'created_at' => $network->created_at?->toIso8601String(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function detail(Network $network): array
+    {
+        $since = now()->subDays(30);
+        $spend = DB::table('ai_actions')->where('network_id', $network->id)->where('created_at', '>=', $since);
+
+        return [
+            ...$this->summary($network),
+            'content' => NetworkEditor::content($network),
+            'headline_custom' => $network->headline,
+            'intro_custom' => $network->intro,
+            'terms_text' => $network->terms_text,
+            'privacy_text' => $network->privacy_text,
+            'integrations' => NetworkEditor::integrations($network),
+            'people_count' => User::query()->where('network_id', $network->id)->count(),
+            'posts_count' => DB::table('posts')->where('network_id', $network->id)->whereNull('deleted_at')->where('is_ai', false)->count(),
+            'ai_replies_30d' => DB::table('posts')->where('network_id', $network->id)->where('is_ai', true)->where('created_at', '>=', $since)->count(),
+            // What AI activity inside this network cost: on the platform's
+            // keys, and on the network's own.
+            'ai_cost_30d_platform' => round((float) (clone $spend)->where('own_key', false)->sum('cost_usd'), 4),
+            'ai_cost_30d_own' => round((float) (clone $spend)->where('own_key', true)->sum('cost_usd'), 4),
+            'administrators' => User::query()->where('network_id', $network->id)->where('role', 'network_admin')->orderBy('id')
+                ->get()->map(fn (User $user) => [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'username' => $user->username,
+                    'email' => $user->getAttributes()['email'],
+                    'signed_in_before' => $user->email_verified_at !== null,
+                ]),
+        ];
+    }
+}

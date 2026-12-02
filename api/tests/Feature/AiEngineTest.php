@@ -608,7 +608,7 @@ class AiEngineTest extends TestCase
             'usage' => ['input_tokens' => 120, 'cache_creation_input_tokens' => 0, 'cache_read_input_tokens' => 800, 'output_tokens' => 40],
         ])]);
 
-        $generator = new AnthropicGenerator(['key' => 'test-key', 'version' => '2026-10-21', 'model' => 'claude-haiku-5-5', 'max_tokens' => 220, 'timeout' => 5]);
+        $generator = new AnthropicGenerator('test-key', 'claude-haiku-5-5', 220, 5);
         $result = $generator->generate(new GenerationRequest($this->persona(), 'gold-commodities', $this->goldMove()));
 
         $this->assertSame('Quiet session for gold. Patience over prediction.', $result->text);
@@ -632,7 +632,6 @@ class AiEngineTest extends TestCase
 
     public function test_the_claude_driver_reports_refusals_errors_and_a_missing_key(): void
     {
-        $config = ['key' => 'test-key', 'version' => '2026-10-21', 'model' => 'claude-haiku-5-5', 'max_tokens' => 220, 'timeout' => 5];
         $request = new GenerationRequest($this->persona(), 'gold-commodities');
 
         Http::fake(['api.anthropic.com/*' => Http::sequence()
@@ -640,7 +639,7 @@ class AiEngineTest extends TestCase
             ->push(['error' => ['message' => 'overloaded']], 529)
             ->push(['error' => ['message' => 'overloaded']], 529)]);
 
-        foreach ([new AnthropicGenerator($config), new AnthropicGenerator($config), new AnthropicGenerator(['key' => null] + $config)] as $generator) {
+        foreach ([new AnthropicGenerator('test-key', 'claude-haiku-5-5'), new AnthropicGenerator('test-key', 'claude-haiku-5-5'), new AnthropicGenerator(null, 'claude-haiku-5-5')] as $generator) {
             try {
                 $generator->generate($request);
                 $this->fail('Expected GenerationFailed.');
