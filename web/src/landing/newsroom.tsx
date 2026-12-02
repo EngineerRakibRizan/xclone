@@ -25,9 +25,12 @@ export function Newsroom({ network }: TemplateProps) {
             <Link href="/login" className={buttonClass("ghost", "sm", "whitespace-nowrap")}>
               Sign in
             </Link>
-            <Link href="/signup" className={buttonClass("brand", "sm", "hidden whitespace-nowrap sm:inline-flex")}>
-              Create account
-            </Link>
+            {/* On phones the join button further down does this job. */}
+            <span className="hidden sm:inline">
+              <Link href="/signup" className={buttonClass("brand", "sm", "whitespace-nowrap")}>
+                Create account
+              </Link>
+            </span>
           </div>
         </header>
 
