@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { request, RequestError } from "@/lib/client";
 import type { AdminNetwork } from "@/lib/types";
-import { BrandMark } from "@/components/brand";
+import { BrandTile } from "@/components/brand";
 import { Input, Notice, Panel, Pill, Toggle } from "@/components/admin/kit";
 import { Button } from "@/components/ui";
 
@@ -41,7 +41,7 @@ export function NetworkControls({ network: initial }: { network: AdminNetwork })
     <div className="space-y-5">
       <header className="flex flex-wrap items-center gap-4">
         <span style={{ ["--accent" as string]: network.accent_color, ["--accent-ink" as string]: "#fff" }}>
-          <BrandMark brand={{ name: network.name, logoUrl: network.logo_url }} size={52} />
+          <BrandTile brand={{ name: network.name, logoUrl: network.logo_url, logoRatio: network.logo_ratio, logoPlate: network.logo_plate }} size={52} />
         </span>
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-[1.75rem] font-extrabold leading-tight tracking-[-0.02em] text-ink">{network.name}</h1>

@@ -367,7 +367,13 @@ class AiEngineTest extends TestCase
         // Never twice under the same post.
         $this->assertSame('nothing_to_do', $actions->reply($first)->reason);
 
-        $this->assertSame(AiAction::PUBLISHED, $actions->reply($this->persona())->status);
+        // The built-in phrase bank is small: a second account can draw the same
+        // line and be stopped as a duplicate. Another account then takes the slot.
+        $second = null;
+        for ($attempt = 0; $attempt < 10 && $second !== AiAction::PUBLISHED; $attempt++) {
+            $second = $actions->reply($this->persona())->status;
+        }
+        $this->assertSame(AiAction::PUBLISHED, $second);
         // The post now has its two AI replies; a third account stays out.
         $this->assertSame('nothing_to_do', $actions->reply($this->persona())->reason);
 

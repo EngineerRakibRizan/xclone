@@ -178,7 +178,68 @@ class AdminTest extends TestCase
         $this->asOwner()->getJson('/api/admin/v1/overview')->assertOk()
             ->assertJsonPath('data.networks.total', 2)
             ->assertJsonPath('data.people', 2)
-            ->assertJsonPath('data.ai_accounts', 3);
+            ->assertJsonPath('data.ai_accounts', 3)
+            // The chart keeps them apart too: one bar per day for each.
+            ->assertJsonCount(14, 'data.daily')
+            ->assertJsonPath('data.daily.13.joined', 2)
+            ->assertJsonPath('data.setup.ai_accounts', true)
+            ->assertJsonPath('data.setup.ai_provider', false);
+    }
+
+    public function test_a_network_dashboard_shows_only_its_own_activity(): void
+    {
+        $shared = User::factory()->ai()->create();
+        app(PostPublisher::class)->publish($shared, 'Shared AI post, seen by every network.');
+        $this->as($this->acmeMember)->postJson('/api/v1/posts', ['body' => 'First post from an Acme member.'])->assertCreated();
+
+        $data = $this->as($this->acmeAdmin)->getJson('/api/v1/manage/overview')->assertOk()
+            ->assertJsonCount(14, 'data.daily')
+            ->assertJsonPath('data.daily.13.joined', 2)
+            ->assertJsonPath('data.daily.13.posts', 1)
+            ->assertJsonPath('data.daily.13.ai_replies', 0)
+            ->assertJsonPath('data.ai.accounts', 1)
+            ->assertJsonPath('data.ai.shared_posts_24h', 1)
+            ->assertJsonPath('data.setup.logo', false)
+            ->assertJsonPath('data.setup.members', true)
+            ->json('data');
+
+        // Members and posts of this network only; the shared AI post is not a member's post.
+        $this->assertCount(2, $data['recent_members']);
+        $this->assertCount(1, $data['recent_posts']);
+        $this->assertSame('First post from an Acme member.', $data['recent_posts'][0]['body']);
+    }
+
+    public function test_a_logo_keeps_its_shape(): void
+    {
+        $this->as($this->acmeAdmin)->post('/api/v1/manage/network/images/logo', ['image' => UploadedFile::fake()->image('wordmark.png', 600, 150)], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonPath('data.logo_ratio', 4);
+
+        $this->as($this->acmeMember)->getJson('/api/v1/network')->assertOk()->assertJsonPath('data.logo_ratio', 4);
+
+        $this->as($this->acmeAdmin)->deleteJson('/api/v1/manage/network/images/logo')->assertOk()->assertJsonPath('data.logo_ratio', null);
+    }
+
+    public function test_a_white_logo_gets_a_dark_plate_which_the_administrator_can_change(): void
+    {
+        // White lettering on a see-through background: unreadable on a white page.
+        $image = imagecreatetruecolor(400, 100);
+        imagealphablending($image, false);
+        imagesavealpha($image, true);
+        imagefill($image, 0, 0, imagecolorallocatealpha($image, 0, 0, 0, 127));
+        imagefilledrectangle($image, 20, 30, 380, 70, imagecolorallocatealpha($image, 255, 255, 255, 0));
+        $path = tempnam(sys_get_temp_dir(), 'logo').'.png';
+        imagepng($image, $path);
+
+        $upload = fn (UploadedFile $file) => $this->as($this->acmeAdmin)
+            ->post('/api/v1/manage/network/images/logo', ['image' => $file], ['Accept' => 'application/json']);
+
+        $upload(new UploadedFile($path, 'white.png', 'image/png', null, true))->assertOk()->assertJsonPath('data.logo_plate', 'dark');
+
+        $this->as($this->acmeAdmin)->patchJson('/api/v1/manage/network', ['logo_plate' => 'none'])->assertOk()->assertJsonPath('data.logo_plate', 'none');
+        $this->as($this->acmeAdmin)->patchJson('/api/v1/manage/network', ['logo_plate' => 'purple'])->assertUnprocessable();
+
+        // A logo with its own solid background needs no plate.
+        $upload(UploadedFile::fake()->image('solid.png', 300, 300))->assertOk()->assertJsonPath('data.logo_plate', 'none');
     }
 
     // --- Platform settings -----------------------------------------------------

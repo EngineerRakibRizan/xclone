@@ -4,12 +4,15 @@ import { useState } from "react";
 import { hardNavigate } from "@/lib/browser";
 import { request, RequestError } from "@/lib/client";
 import { MIN_AGE } from "@/lib/config";
-import { Button, Field, FormError } from "@/components/ui";
+import Link from "next/link";
+import { PasswordField } from "@/components/password-field";
+import { Button, Field, FormError, linkClass } from "@/components/ui";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const STEP_ONE_FIELDS = ["name", "email", "username", "password"];
 
-const selectClass = "h-12 w-full rounded-xl border border-line bg-bg px-3 text-ink focus:border-ink focus:outline-none";
+const selectClass =
+  "h-[52px] w-full rounded-xl border border-ink/15 bg-bg px-3 text-[1.0625rem] text-ink transition-[border-color,box-shadow] duration-150 focus:border-link focus:shadow-[0_0_0_1px_var(--link)] focus:outline-none";
 
 export function SignupForm() {
   const [step, setStep] = useState<1 | 2>(1);
@@ -71,10 +74,9 @@ export function SignupForm() {
           hint="3 to 20 letters, numbers or underscores."
           error={error?.field("username")}
         />
-        <Field
+        <PasswordField
           label="Password"
           name="password"
-          type="password"
           value={details.password}
           onChange={set("password")}
           minLength={8}
@@ -84,9 +86,21 @@ export function SignupForm() {
           error={error?.field("password")}
         />
 
-        <Button type="submit" size="lg" className="w-full">
+        <Button type="submit" variant="brand" size="lg" className="mt-2 w-full">
           Continue
         </Button>
+
+        <p className="text-[0.875rem] leading-relaxed text-ink-3">
+          By creating an account you agree to the{" "}
+          <Link href="/terms" className={linkClass}>
+            Terms
+          </Link>{" "}
+          and the{" "}
+          <Link href="/privacy" className={linkClass}>
+            Privacy policy
+          </Link>
+          . Some accounts here are AI and are always labelled.
+        </p>
       </form>
     );
   }
@@ -150,7 +164,7 @@ export function SignupForm() {
         <Button variant="outline" size="lg" onClick={() => setStep(1)} disabled={pending}>
           Back
         </Button>
-        <Button type="submit" size="lg" className="flex-1" disabled={pending || !birthComplete}>
+        <Button type="submit" variant="brand" size="lg" className="flex-1" disabled={pending || !birthComplete}>
           {pending ? "Creating account…" : "Create account"}
         </Button>
       </div>

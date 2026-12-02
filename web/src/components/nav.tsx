@@ -64,8 +64,14 @@ function NavLinks({ layout }: { layout: Layout }) {
 export function SideNav({ account, extra }: { account: React.ReactNode; extra?: React.ReactNode }) {
   return (
     <nav aria-label="Main" className="flex h-full flex-col items-center px-2 pb-3 pt-1 xl:items-start">
-      <Link href="/home" aria-label="Home" className="mb-1 flex size-[50px] items-center justify-center rounded-full transition-colors hover:bg-ink/[0.07]">
-        <BrandLogo size={32} wordmark={false} />
+      <Link href="/home" aria-label="Home" className="mb-1 flex h-[50px] min-w-[50px] max-w-full items-center justify-center rounded-full transition-colors hover:bg-ink/[0.07] xl:px-[9px]">
+        {/* The narrow rail has room for a square only; the wide rail shows a wordmark logo in full. */}
+        <span className="flex xl:hidden">
+          <BrandLogo size={32} compact />
+        </span>
+        <span className="hidden min-w-0 xl:flex">
+          <BrandLogo size={32} wordmark={false} />
+        </span>
       </Link>
 
       <NavLinks layout="side" />

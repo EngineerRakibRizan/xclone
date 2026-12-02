@@ -5,6 +5,7 @@ import { hardNavigate } from "@/lib/browser";
 import { request, RequestError } from "@/lib/client";
 import type { Me } from "@/lib/types";
 import Link from "next/link";
+import { PasswordField } from "@/components/password-field";
 import { Button, Field, FormError, linkClass } from "@/components/ui";
 
 export function LoginForm() {
@@ -36,16 +37,21 @@ export function LoginForm() {
       className="space-y-4"
     >
       <Field label="Email or username" name="login" autoComplete="username" autoCapitalize="none" spellCheck={false} required autoFocus />
-      <Field label="Password" name="password" type="password" autoComplete="current-password" required />
-      <p className="-mt-1 text-right text-[0.9375rem]">
-        <Link href="/forgot-password" className={linkClass}>
-          Forgot password?
-        </Link>
-      </p>
+      <PasswordField
+        label="Password"
+        name="password"
+        autoComplete="current-password"
+        required
+        aside={
+          <Link href="/forgot-password" className={linkClass}>
+            Forgot password?
+          </Link>
+        }
+      />
 
       <FormError message={error ? (error.field("login") ?? error.message) : null} />
 
-      <Button type="submit" size="lg" className="w-full" disabled={pending}>
+      <Button type="submit" variant="brand" size="lg" className="mt-2 w-full" disabled={pending}>
         {pending ? "Signing in…" : "Sign in"}
       </Button>
     </form>

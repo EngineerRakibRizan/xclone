@@ -26,6 +26,7 @@ class NetworkEditor
             'headline' => ['sometimes', 'nullable', 'string', 'max:120'],
             'intro' => ['sometimes', 'nullable', 'string', 'max:600'],
             'landing_template' => ['sometimes', 'string', Rule::in(config('xclone.landing_templates'))],
+            'logo_plate' => ['sometimes', 'string', Rule::in(LogoInspector::PLATES)],
             'terms_text' => ['sometimes', 'nullable', 'string', 'max:20000'],
             'privacy_text' => ['sometimes', 'nullable', 'string', 'max:20000'],
         ];
@@ -69,7 +70,10 @@ class NetworkEditor
 
         $column = $kind === 'logo' ? 'logo_path' : 'banner_path';
         $old = $network->{$column};
-        $network->forceFill([$column => $path])->save();
+        $network->forceFill([$column => $path, ...($kind === 'logo' ? [
+            'logo_ratio' => LogoInspector::ratio($file->getRealPath()),
+            'logo_plate' => LogoInspector::suggestedPlate($file->getRealPath()),
+        ] : [])])->save();
 
         if ($old) {
             Storage::disk('public')->delete($old);
@@ -96,7 +100,7 @@ class NetworkEditor
 
         if ($network->{$column}) {
             Storage::disk('public')->delete($network->{$column});
-            $network->forceFill([$column => null])->save();
+            $network->forceFill([$column => null, ...($kind === 'logo' ? ['logo_ratio' => null, 'logo_plate' => 'none'] : [])])->save();
         }
 
         return $network;
@@ -174,6 +178,8 @@ class NetworkEditor
             'name' => $network->name,
             'slug' => $network->slug,
             'logo_url' => $network->logoUrl(),
+            'logo_ratio' => $network->logo_ratio === null ? null : (float) $network->logo_ratio,
+            'logo_plate' => $network->logo_plate ?? 'none',
             'accent_color' => $network->accent_color,
             'headline' => $network->headlineText(),
             'intro' => $network->introText(),

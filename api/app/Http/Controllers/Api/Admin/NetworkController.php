@@ -171,6 +171,8 @@ class NetworkController extends Controller
             'url' => $network->url(),
             'status' => $network->status,
             'logo_url' => $network->logoUrl(),
+            'logo_ratio' => $network->logo_ratio === null ? null : (float) $network->logo_ratio,
+            'logo_plate' => $network->logo_plate ?? 'none',
             'accent_color' => $network->accent_color,
             'landing_template' => $network->landing_template,
             'created_at' => $network->created_at?->toIso8601String(),

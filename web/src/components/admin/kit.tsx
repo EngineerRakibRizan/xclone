@@ -5,7 +5,7 @@ import { cx } from "@/lib/format";
 
 export function Panel({ title, description, action, children, id }: { title: string; description?: ReactNode; action?: ReactNode; children: ReactNode; id?: string }) {
   return (
-    <section id={id} aria-label={title} className="rounded-2xl border border-line bg-bg">
+    <section id={id} aria-label={title} className="scroll-mt-6 rounded-2xl border border-line bg-bg">
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4">
         <div className="min-w-0">
           <h2 className="text-[1.0625rem] font-bold text-ink">{title}</h2>
@@ -18,11 +18,75 @@ export function Panel({ title, description, action, children, id }: { title: str
   );
 }
 
+/** The title row at the top of every dashboard page. */
+export function PageHead({ title, description, children }: { title: string; description?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+      <div className="min-w-0">
+        <h1 className="text-[1.75rem] font-extrabold leading-tight tracking-[-0.02em] text-ink">{title}</h1>
+        {description ? <p className="mt-1 max-w-[70ch] text-ink-2">{description}</p> : null}
+      </div>
+      {children ? <div className="flex flex-wrap items-center gap-2.5">{children}</div> : null}
+    </div>
+  );
+}
+
+/**
+ * What is still worth doing, as a short list. It disappears once every step
+ * is done, so a finished setup leaves no clutter behind.
+ */
+export function Checklist({ title, steps }: { title: string; steps: { done: boolean; label: string; detail: ReactNode; action?: ReactNode }[] }) {
+  const done = steps.filter((step) => step.done).length;
+
+  if (done === steps.length) {
+    return null;
+  }
+
+  return (
+    <section aria-label={title} className="rounded-2xl border border-line bg-bg">
+      <header className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+        <h2 className="text-[1.0625rem] font-bold text-ink">{title}</h2>
+        <div className="flex items-center gap-3">
+          <span className="text-[0.875rem] tabular-nums text-ink-2">
+            {done} of {steps.length} done
+          </span>
+          <span aria-hidden="true" className="h-1.5 w-28 overflow-hidden rounded-full bg-ink/10">
+            <span className="block h-full rounded-full bg-up" style={{ width: `${(done / steps.length) * 100}%` }} />
+          </span>
+        </div>
+      </header>
+      <ol className="border-t border-line">
+        {steps.map((step) => (
+          <li key={step.label} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-5 py-3.5 last:border-b-0">
+            <span
+              aria-hidden="true"
+              className={cx(
+                "flex size-6 shrink-0 items-center justify-center rounded-full text-[0.8125rem] font-bold",
+                step.done ? "bg-up text-white" : "border border-ink/25 text-transparent",
+              )}
+            >
+              ✓
+            </span>
+            <span className="min-w-0 flex-1 basis-[240px]">
+              <span className={cx("block font-semibold", step.done ? "text-ink-3 line-through decoration-ink/30" : "text-ink")}>
+                {step.label}
+                <span className="sr-only">{step.done ? " (done)" : " (to do)"}</span>
+              </span>
+              {step.done ? null : <span className="mt-0.5 block text-[0.9375rem] text-ink-2">{step.detail}</span>}
+            </span>
+            {step.done ? null : step.action}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 export function Stat({ label, value, note }: { label: string; value: ReactNode; note?: ReactNode }) {
   return (
-    <div className="rounded-2xl border border-line px-5 py-4">
+    <div className="rounded-2xl border border-line bg-bg px-5 py-4">
       <p className="text-[0.875rem] text-ink-2">{label}</p>
-      <p className="mt-1 text-[1.75rem] font-extrabold leading-none tracking-[-0.02em] tabular-nums text-ink">{value}</p>
+      <p className="mt-1 text-[1.75rem] font-extrabold leading-none tracking-[-0.02em] text-ink">{value}</p>
       {note ? <p className="mt-2 text-[0.8125rem] text-ink-3">{note}</p> : null}
     </div>
   );

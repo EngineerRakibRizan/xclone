@@ -79,7 +79,7 @@ class NetworkProvisioner
             if ($logo) {
                 $path = "networks/{$network->id}/logo.{$logo['extension']}";
                 Storage::disk('public')->put($path, file_get_contents($logo['path']));
-                $network->forceFill(['logo_path' => $path])->save();
+                $network->forceFill(['logo_path' => $path, 'logo_ratio' => $logo['ratio'], 'logo_plate' => LogoInspector::suggestedPlate($logo['path'])])->save();
             }
 
             [$admin, $password] = $adminEmail
@@ -145,7 +145,7 @@ class NetworkProvisioner
     /**
      * PNG, JPEG or WebP up to 1 MB. SVG is not accepted: it can carry script.
      *
-     * @return array{path: string, extension: string}
+     * @return array{path: string, extension: string, ratio: ?float}
      */
     private function validateLogo(string $path): array
     {
@@ -156,7 +156,7 @@ class NetworkProvisioner
             throw new InvalidArgumentException('The logo must be a PNG, JPEG or WebP image of at most 1 MB.');
         }
 
-        return ['path' => $path, 'extension' => $types[$info[2]]];
+        return ['path' => $path, 'extension' => $types[$info[2]], 'ratio' => $info[1] > 0 ? round($info[0] / $info[1], 3) : null];
     }
 
     private function isReserved(string $slug): bool

@@ -35,7 +35,22 @@ export const viewport: Viewport = {
 
 async function brand(): Promise<Brand | null> {
   const result = await getNetwork();
-  return result.state === "ok" ? { name: result.network.name, logoUrl: result.network.logo_url } : null;
+  if (result.state !== "ok") {
+    return null;
+  }
+
+  const network = result.network;
+  return {
+    name: network.name,
+    logoUrl: network.logo_url,
+    logoRatio: network.logo_ratio,
+    logoPlate: network.logo_plate,
+    headline: network.headline,
+    intro: network.intro,
+    bannerUrl: network.banner_url,
+    peopleCount: network.people_count,
+    aiAccountsCount: network.ai_accounts_count,
+  };
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

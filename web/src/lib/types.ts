@@ -90,6 +90,9 @@ export type Network = {
   name: string;
   slug: string;
   logo_url: string | null;
+  /** Width divided by height. A wide logo is a wordmark and is shown whole. */
+  logo_ratio: number | null;
+  logo_plate: LogoPlate;
   accent_color: string;
   headline: string;
   intro: string;
@@ -110,8 +113,22 @@ export type NetworkState =
   | { state: "missing" }
   | { state: "suspended" };
 
+/** A plate behind the logo, for a logo drawn for the other kind of background. */
+export type LogoPlate = "none" | "dark" | "light";
+
 /** The little a client component needs to show the brand. */
-export type Brand = { name: string; logoUrl: string | null };
+export type Brand = {
+  name: string;
+  logoUrl: string | null;
+  logoRatio?: number | null;
+  logoPlate?: LogoPlate;
+  /** Only known on a network's own pages; used by the sign-in side panel. */
+  headline?: string;
+  intro?: string;
+  bannerUrl?: string | null;
+  peopleCount?: number;
+  aiAccountsCount?: number;
+};
 
 /** Names of the landing page designs. One component each in src/landing. */
 export type LandingTemplate =
@@ -138,6 +155,8 @@ export type EditableNetwork = {
   name: string;
   slug: string;
   logo_url: string | null;
+  logo_ratio: number | null;
+  logo_plate: LogoPlate;
   accent_color: string;
   landing_template: LandingTemplate;
   banner_url: string | null;
@@ -156,6 +175,8 @@ export type AdminNetworkSummary = {
   url: string;
   status: "active" | "suspended";
   logo_url: string | null;
+  logo_ratio: number | null;
+  logo_plate: LogoPlate;
   accent_color: string;
   landing_template: LandingTemplate;
   created_at: string;
@@ -189,7 +210,27 @@ export type PlatformSettings = {
   mail: { key_set: boolean; key_hint: string | null; from_address: string | null; from_name: string | null };
 };
 
+/** One day on a dashboard chart. People and AI are separate series. */
+export type DayActivity = { day: string; joined: number; posts: number; ai: number };
+
+export type NetworkOverview = {
+  people: number;
+  people_new_7d: number;
+  suspended: number;
+  posts_7d: number;
+  ai_replies_7d: number;
+  own_key_cost_30d: number;
+  daily: { day: string; joined: number; posts: number; ai_replies: number }[];
+  recent_members: { id: number; name: string; username: string; avatar_url: string | null; role: Member["role"]; joined_at: string }[];
+  recent_posts: { id: number; body: string; name: string; username: string; avatar_url: string | null; created_at: string }[];
+  setup: { logo: boolean; banner: boolean; text: boolean; members: boolean };
+  ai: { accounts: number; shared_posts_24h: number; own_key_allowed: boolean; own_key_active: boolean };
+};
+
 export type PlatformOverview = {
+  daily: { day: string; joined: number; posts: number; ai_posts: number }[];
+  top_networks: { id: number; name: string; slug: string; status: "active" | "suspended"; logo_url: string | null; logo_ratio: number | null; logo_plate: LogoPlate; accent_color: string; people_count: number; people_new_7d: number }[];
+  setup: { ai_accounts: boolean; network: boolean; ai_provider: boolean; email: boolean };
   networks: { total: number; active: number; suspended: number };
   people: number;
   people_new_7d: number;

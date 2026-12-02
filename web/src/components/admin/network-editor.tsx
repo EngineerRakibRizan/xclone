@@ -5,9 +5,10 @@ import { useRef, useState } from "react";
 import { ExternalLink, ImagePlus, Trash2 } from "lucide-react";
 import { request, RequestError } from "@/lib/client";
 import { cx } from "@/lib/format";
-import type { AdminNetwork, EditableNetwork, LandingTemplate } from "@/lib/types";
+import type { AdminNetwork, EditableNetwork, LandingTemplate, LogoPlate } from "@/lib/types";
 import { TEMPLATES } from "@/landing/catalog";
 import { TemplateThumb } from "@/landing/thumb";
+import { BrandMark, isWordmark } from "@/components/brand";
 import { Button } from "@/components/ui";
 import { Input, Notice, Panel, TextArea } from "./kit";
 
@@ -32,6 +33,7 @@ export function NetworkEditor({ scope, initial, previewUrl }: { scope: Scope; in
   const [network, setNetwork] = useState(initial);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
+  const [imageError, setImageError] = useState<string | null>(null);
 
   async function run(what: string, done: string, call: () => Promise<{ data: unknown }>) {
     setBusy(what);
@@ -53,6 +55,9 @@ export function NetworkEditor({ scope, initial, previewUrl }: { scope: Scope; in
 
   function upload(kind: "logo" | "banner" | "gallery", file: File | undefined) {
     if (!file) return;
+    const problem = imageProblem(kind, file);
+    setImageError(problem);
+    if (problem) return;
     const body = new FormData();
     body.append("image", file);
     run(kind, "Image saved", () => request(`${base}/images/${kind}`, { method: "POST", body }));
@@ -60,6 +65,8 @@ export function NetworkEditor({ scope, initial, previewUrl }: { scope: Scope; in
 
   const remove = (kind: "logo" | "banner" | "gallery", index?: number) =>
     run(kind, "Image removed", () => request(`${base}/images/${kind}${index === undefined ? "" : `?index=${index}`}`, { method: "DELETE" }));
+
+  const shown = { name: network.name, logoUrl: network.logo_url ?? "", logoRatio: network.logo_ratio, logoPlate: network.logo_plate };
 
   return (
     <div className="space-y-5">
@@ -99,7 +106,7 @@ export function NetworkEditor({ scope, initial, previewUrl }: { scope: Scope; in
         </div>
       </Panel>
 
-      <Panel title="Brand and text">
+      <Panel title="Brand and text" id="brand">
         <form
           className="grid gap-4 sm:grid-cols-2"
           onSubmit={(event) => {
@@ -137,24 +144,92 @@ export function NetworkEditor({ scope, initial, previewUrl }: { scope: Scope; in
         </form>
       </Panel>
 
-      <Panel title="Images" description="PNG, JPEG or WebP. Logo up to 1 MB; banner and gallery images up to 4 MB each.">
-        <div className="grid gap-6 lg:grid-cols-[180px_1fr]">
-          <ImageSlot label="Logo" hint="Square works best" url={network.logo_url} busy={busy === "logo"} aspect="aspect-square" onPick={(file) => upload("logo", file)} onRemove={() => remove("logo")} />
-          <ImageSlot label="Banner" hint="Wide image, about 1600 × 700" url={network.banner_url} busy={busy === "banner"} aspect="aspect-[16/7]" onPick={(file) => upload("banner", file)} onRemove={() => remove("banner")} />
+      <Panel title="Images" id="images" description="PNG, JPEG or WebP. Logo up to 1 MB; banner and gallery images up to 4 MB each.">
+        {imageError ? (
+          <div className="mb-5">
+            <Notice tone="bad">{imageError}</Notice>
+          </div>
+        ) : null}
+
+        <div className="grid gap-x-8 gap-y-7 lg:grid-cols-[minmax(0,300px)_minmax(0,1fr)]">
+          <div>
+            <SlotHeading label="Logo" hint="Square or wide. It is never cropped." />
+            {network.logo_url ? (
+              <>
+                {/* The logo as it will appear on both backgrounds, with the chosen plate. */}
+                <div className="grid grid-cols-2 overflow-hidden rounded-xl border border-line">
+                  <LogoPreview brand={shown} className="bg-white" label="On light" labelClass="text-[#647082]" />
+                  <LogoPreview brand={shown} className="bg-[#0d1420]" label="On dark" labelClass="text-[#a8b2c0]" />
+                </div>
+                <SlotActions label="logo" busy={busy === "logo"} disabled={busy !== null} onPick={(file) => upload("logo", file)} onRemove={() => remove("logo")} />
+              </>
+            ) : (
+              <PickTile label="Upload logo" busy={busy === "logo"} onPick={(file) => upload("logo", file)} className="h-[124px]" />
+            )}
+            {network.logo_url ? (
+              <div className="mt-4">
+                <p id="plate-label" className="mb-1.5 text-[0.875rem] font-semibold text-ink">
+                  Behind the logo
+                </p>
+                <div role="radiogroup" aria-labelledby="plate-label" className="inline-flex rounded-xl border border-ink/15 p-0.5">
+                  {PLATES.map((plate) => (
+                    <button
+                      key={plate.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={network.logo_plate === plate.id}
+                      disabled={busy !== null}
+                      onClick={() => save("plate", "Logo background saved", { logo_plate: plate.id })}
+                      className={cx(
+                        "h-8 rounded-[10px] px-3 text-[0.875rem] font-semibold transition-colors",
+                        network.logo_plate === plate.id ? "bg-ink text-bg" : "text-ink-2 hover:bg-ink/[0.06]",
+                      )}
+                    >
+                      {plate.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-1.5 text-[0.8125rem] leading-relaxed text-ink-3">Use a dark plate when the logo has white lettering, so it can be read on a white page.</p>
+              </div>
+            ) : null}
+            <p className="mt-3 text-[0.8125rem] leading-relaxed text-ink-3">
+              {isWordmark(network.logo_ratio)
+                ? "This is a wide logo, so it is shown on its own, without the business name beside it."
+                : "A wide logo that spells the name is shown on its own; a square one sits beside the business name."}
+            </p>
+          </div>
+
+          <div>
+            <SlotHeading label="Banner" hint="Wide image, about 1600 × 700" />
+            {network.banner_url ? (
+              <>
+                <div className="aspect-[16/7] overflow-hidden rounded-xl border border-line bg-surface">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- images come from the network's own storage */}
+                  <img src={network.banner_url} alt="" className="size-full object-cover" />
+                </div>
+                <SlotActions label="banner" busy={busy === "banner"} disabled={busy !== null} onPick={(file) => upload("banner", file)} onRemove={() => remove("banner")} />
+              </>
+            ) : (
+              <PickTile label="Upload banner" busy={busy === "banner"} onPick={(file) => upload("banner", file)} className="aspect-[16/7]" />
+            )}
+            <p className="mt-3 text-[0.8125rem] leading-relaxed text-ink-3">Shown on landing designs that use a picture, and beside the sign-in form.</p>
+          </div>
         </div>
 
-        <p className="mb-2 mt-6 text-[0.875rem] font-semibold text-ink">Gallery ({network.gallery_urls.length} of 6)</p>
-        <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
-          {network.gallery_urls.map((url, index) => (
-            <div key={url} className="group relative aspect-square overflow-hidden rounded-xl border border-line">
-              {/* eslint-disable-next-line @next/next/no-img-element -- images come from the network's own storage */}
-              <img src={url} alt="" className="size-full object-cover" />
-              <button type="button" aria-label={`Remove gallery image ${index + 1}`} disabled={busy !== null} onClick={() => remove("gallery", index)} className="absolute right-1.5 top-1.5 flex size-7 items-center justify-center rounded-full bg-black/65 text-white">
-                <Trash2 size={14} />
-              </button>
-            </div>
-          ))}
-          {network.gallery_urls.length < 6 ? <PickTile label="Add gallery image" busy={busy === "gallery"} onPick={(file) => upload("gallery", file)} /> : null}
+        <div className="mt-8 border-t border-line pt-6">
+          <SlotHeading label={`Gallery (${network.gallery_urls.length} of 6)`} hint="Used by designs with a picture grid" />
+          <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+            {network.gallery_urls.map((url, index) => (
+              <div key={url} className="relative aspect-square overflow-hidden rounded-xl border border-line bg-surface">
+                {/* eslint-disable-next-line @next/next/no-img-element -- images come from the network's own storage */}
+                <img src={url} alt="" className="size-full object-cover" />
+                <button type="button" aria-label={`Remove gallery image ${index + 1}`} disabled={busy !== null} onClick={() => remove("gallery", index)} className="absolute right-1.5 top-1.5 flex size-7 items-center justify-center rounded-full bg-black/65 text-white transition-colors hover:bg-black/85">
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            ))}
+            {network.gallery_urls.length < 6 ? <PickTile label="Add image" busy={busy === "gallery"} onPick={(file) => upload("gallery", file)} className="aspect-square" /> : null}
+          </div>
         </div>
       </Panel>
 
@@ -178,6 +253,45 @@ export function NetworkEditor({ scope, initial, previewUrl }: { scope: Scope; in
   );
 }
 
+const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
+
+/** Checked in the browser first, so a wrong file is refused before it is sent. */
+function imageProblem(kind: "logo" | "banner" | "gallery", file: File): string | null {
+  if (!IMAGE_TYPES.includes(file.type)) {
+    return "Choose a PNG, JPEG or WebP image. SVG and GIF files are not accepted.";
+  }
+  const limit = kind === "logo" ? 1 : 4;
+  if (file.size > limit * 1024 * 1024) {
+    return `That file is ${(file.size / 1024 / 1024).toFixed(1)} MB. The ${kind === "logo" ? "logo" : "image"} can be at most ${limit} MB.`;
+  }
+  return null;
+}
+
+function SlotHeading({ label, hint }: { label: string; hint: string }) {
+  return (
+    <p className="mb-2.5 flex flex-wrap items-baseline gap-x-2 text-[0.875rem] font-semibold text-ink">
+      {label} <span className="font-normal text-ink-3">{hint}</span>
+    </p>
+  );
+}
+
+const PLATES: { id: LogoPlate; label: string }[] = [
+  { id: "none", label: "Nothing" },
+  { id: "dark", label: "Dark plate" },
+  { id: "light", label: "Light plate" },
+];
+
+function LogoPreview({ brand, className, label, labelClass }: { brand: { name: string; logoUrl: string; logoRatio: number | null; logoPlate: LogoPlate }; className: string; label: string; labelClass: string }) {
+  return (
+    <div className={cx("flex h-[124px] min-w-0 flex-col items-center justify-between px-3 pb-2 pt-3", className)}>
+      <span className="flex min-h-0 w-full flex-1 items-center justify-center">
+        <BrandMark brand={brand} size={isWordmark(brand.logoRatio) ? 34 : 56} />
+      </span>
+      <span className={cx("text-[0.75rem] font-medium", labelClass)}>{label}</span>
+    </div>
+  );
+}
+
 function PickTile({ label, busy, onPick, className }: { label: string; busy: boolean; onPick: (file: File | undefined) => void; className?: string }) {
   const input = useRef<HTMLInputElement>(null);
 
@@ -187,65 +301,43 @@ function PickTile({ label, busy, onPick, className }: { label: string; busy: boo
         type="button"
         disabled={busy}
         onClick={() => input.current?.click()}
-        className={cx("flex aspect-square w-full flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-ink/25 text-[0.8125rem] font-semibold text-ink-2 transition-colors hover:bg-ink/[0.04]", className)}
+        className={cx("flex w-full flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-ink/25 bg-surface/60 text-[0.8125rem] font-semibold text-ink-2 transition-colors hover:border-ink/40 hover:bg-surface", className)}
       >
         <ImagePlus size={20} aria-hidden="true" />
         {busy ? "Uploading…" : label}
       </button>
-      <input
-        ref={input}
-        type="file"
-        accept="image/png,image/jpeg,image/webp"
-        className="hidden"
-        onChange={(event) => {
-          onPick(event.target.files?.[0]);
-          event.target.value = "";
-        }}
-      />
+      <FileInput ref={input} onPick={onPick} />
     </>
   );
 }
 
-function ImageSlot({ label, hint, url, busy, aspect, onPick, onRemove }: { label: string; hint: string; url: string | null; busy: boolean; aspect: string; onPick: (file: File | undefined) => void; onRemove: () => void }) {
+function SlotActions({ label, busy, disabled, onPick, onRemove }: { label: string; busy: boolean; disabled: boolean; onPick: (file: File | undefined) => void; onRemove: () => void }) {
+  const input = useRef<HTMLInputElement>(null);
+
   return (
-    <div>
-      <p className="mb-2 text-[0.875rem] font-semibold text-ink">
-        {label} <span className="font-normal text-ink-3">{hint}</span>
-      </p>
-      {url ? (
-        <div className={cx("relative overflow-hidden rounded-xl border border-line", aspect)}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- images come from the network's own storage */}
-          <img src={url} alt="" className="size-full object-cover" />
-          <button type="button" aria-label={`Remove ${label.toLowerCase()}`} disabled={busy} onClick={onRemove} className="absolute right-2 top-2 flex size-8 items-center justify-center rounded-full bg-black/65 text-white">
-            <Trash2 size={15} />
-          </button>
-        </div>
-      ) : (
-        <PickTile label={`Upload ${label.toLowerCase()}`} busy={busy} onPick={onPick} className={aspect} />
-      )}
-      {url ? <PickReplace label={label} busy={busy} onPick={onPick} /> : null}
+    <div className="mt-2.5 flex items-center gap-5 text-[0.875rem] font-semibold">
+      <button type="button" disabled={disabled} onClick={() => input.current?.click()} className="text-link hover:underline disabled:opacity-50">
+        {busy ? "Working…" : `Replace ${label}`}
+      </button>
+      <button type="button" disabled={disabled} onClick={onRemove} className="text-ink-2 hover:text-danger hover:underline disabled:opacity-50">
+        Remove
+      </button>
+      <FileInput ref={input} onPick={onPick} />
     </div>
   );
 }
 
-function PickReplace({ label, busy, onPick }: { label: string; busy: boolean; onPick: (file: File | undefined) => void }) {
-  const input = useRef<HTMLInputElement>(null);
-
+function FileInput({ ref, onPick }: { ref: React.Ref<HTMLInputElement>; onPick: (file: File | undefined) => void }) {
   return (
-    <>
-      <button type="button" disabled={busy} onClick={() => input.current?.click()} className="mt-2 text-[0.875rem] font-semibold text-link hover:underline">
-        {busy ? "Uploading…" : `Replace ${label.toLowerCase()}`}
-      </button>
-      <input
-        ref={input}
-        type="file"
-        accept="image/png,image/jpeg,image/webp"
-        className="hidden"
-        onChange={(event) => {
-          onPick(event.target.files?.[0]);
-          event.target.value = "";
-        }}
-      />
-    </>
+    <input
+      ref={ref}
+      type="file"
+      accept={IMAGE_TYPES.join(",")}
+      className="hidden"
+      onChange={(event) => {
+        onPick(event.target.files?.[0]);
+        event.target.value = "";
+      }}
+    />
   );
 }

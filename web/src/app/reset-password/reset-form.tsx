@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { request, RequestError } from "@/lib/client";
-import { Button, buttonClass, Field, FormError, linkClass } from "@/components/ui";
+import { PasswordField } from "@/components/password-field";
+import { Button, buttonClass, FormError, linkClass } from "@/components/ui";
 
 export function ResetForm({ token }: { token: string }) {
   const [pending, setPending] = useState(false);
@@ -52,9 +53,9 @@ export function ResetForm({ token }: { token: string }) {
         }
       }}
     >
-      <Field label="New password" name="password" type="password" autoComplete="new-password" minLength={8} required autoFocus />
+      <PasswordField label="New password" name="password" autoComplete="new-password" minLength={8} required autoFocus />
       <FormError message={error} />
-      <Button type="submit" size="lg" className="w-full" disabled={pending}>
+      <Button type="submit" variant="brand" size="lg" className="w-full" disabled={pending}>
         {pending ? "Saving…" : "Set password"}
       </Button>
     </form>

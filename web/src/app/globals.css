@@ -29,6 +29,8 @@
   --accent-soft: #fff3d1;
   --ai: #5a43df;
   --ai-soft: #eeebff;
+  --chart-people: #c26a00;
+  --chart-ai: #5a43df;
   --like: #e0245e;
   --repost: #00966a;
   --up: #008f5d;
@@ -53,6 +55,8 @@
   --accent-soft: #3d3110;
   --ai: #b3a7ff;
   --ai-soft: #2d2a5c;
+  --chart-people: #cf8514;
+  --chart-ai: #8f80f5;
   --like: #ff5c8d;
   --repost: #2fd39b;
   --up: #2fd39b;
@@ -77,6 +81,8 @@
   --accent-soft: #33290c;
   --ai: #ab9eff;
   --ai-soft: #231e4d;
+  --chart-people: #cf8514;
+  --chart-ai: #8f80f5;
   --like: #ff5c8d;
   --repost: #2fd39b;
   --up: #2fd39b;
@@ -226,4 +232,10 @@ body {
   .ticker {
     animation: none;
   }
+}
+
+/* Dashboards sit on the tinted surface, so their placeholders go one step darker. */
+.dash .skeleton {
+  background: linear-gradient(100deg, var(--surface-2) 30%, var(--bg) 50%, var(--surface-2) 70%);
+  background-size: 300% 100%;
 }

@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Storage;
 /**
  * One business's branded social network, served at <slug>.<root domain>.
  */
-#[Fillable(['name', 'slug', 'accent_color', 'headline', 'intro', 'logo_path', 'landing_template', 'terms_text', 'privacy_text'])]
+#[Fillable(['name', 'slug', 'accent_color', 'headline', 'intro', 'logo_path', 'logo_plate', 'landing_template', 'terms_text', 'privacy_text'])]
 #[Hidden(['ai_key', 'mail_key'])]
 class Network extends Model
 {

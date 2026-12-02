@@ -10,11 +10,13 @@ use App\Mail\MailFailed;
 use App\Models\Post;
 use App\Models\User;
 use App\Networks\NetworkEditor;
+use App\Platform\Daily;
 use App\Social\PostPublisher;
 use App\Tenancy\CurrentNetwork;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -31,15 +33,69 @@ class ManageController extends Controller
     public function overview(): JsonResponse
     {
         $id = $this->current->id();
+        $network = $this->current->get();
         $week = now()->subDays(7);
 
+        $members = fn () => DB::table('users')->where('network_id', $id);
+        $posts = fn (bool $ai) => DB::table('posts')->where('network_id', $id)->where('is_ai', $ai)->whereNull('deleted_at');
+
+        $joined = Daily::counts($members());
+        $written = Daily::counts($posts(false));
+        $replies = Daily::counts($posts(true));
+
+        $people = $members()->count();
+
         return response()->json(['data' => [
-            'people' => DB::table('users')->where('network_id', $id)->count(),
-            'people_new_7d' => DB::table('users')->where('network_id', $id)->where('created_at', '>=', $week)->count(),
-            'suspended' => DB::table('users')->where('network_id', $id)->whereNotNull('suspended_at')->count(),
-            'posts_7d' => DB::table('posts')->where('network_id', $id)->where('is_ai', false)->whereNull('deleted_at')->where('created_at', '>=', $week)->count(),
-            'ai_replies_7d' => DB::table('posts')->where('network_id', $id)->where('is_ai', true)->whereNull('deleted_at')->where('created_at', '>=', $week)->count(),
+            'people' => $people,
+            'people_new_7d' => $members()->where('created_at', '>=', $week)->count(),
+            'suspended' => $members()->whereNotNull('suspended_at')->count(),
+            'posts_7d' => $posts(false)->where('created_at', '>=', $week)->count(),
+            'ai_replies_7d' => $posts(true)->where('created_at', '>=', $week)->count(),
             'own_key_cost_30d' => round((float) DB::table('ai_actions')->where('network_id', $id)->where('own_key', true)->where('created_at', '>=', now()->subDays(30))->sum('cost_usd'), 4),
+
+            // One entry per day, oldest first. People and AI stay separate series.
+            'daily' => array_map(fn (string $day) => [
+                'day' => $day,
+                'joined' => $joined[$day],
+                'posts' => $written[$day],
+                'ai_replies' => $replies[$day],
+            ], Daily::days()),
+
+            'recent_members' => User::query()->where('network_id', $id)->orderByDesc('id')->limit(6)->get()
+                ->map(fn (User $user) => [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'username' => $user->username,
+                    'avatar_url' => $user->avatarUrl(),
+                    'role' => $user->role,
+                    'joined_at' => $user->created_at?->toIso8601String(),
+                ]),
+
+            'recent_posts' => Post::query()->where('network_id', $id)->where('is_ai', false)->with('user')->orderByDesc('id')->limit(6)->get()
+                ->map(fn (Post $post) => [
+                    'id' => $post->id,
+                    'body' => Str::limit((string) $post->body, 140),
+                    'name' => $post->user?->name,
+                    'username' => $post->user?->username,
+                    'avatar_url' => $post->user?->avatarUrl(),
+                    'created_at' => $post->created_at?->toIso8601String(),
+                ]),
+
+            // What is still worth doing before inviting people.
+            'setup' => [
+                'logo' => (bool) $network->logo_path,
+                'banner' => (bool) $network->banner_path,
+                'text' => (bool) ($network->headline || $network->intro),
+                'members' => $people > 1,
+            ],
+
+            // The shared AI accounts every network sees. Never counted as members.
+            'ai' => [
+                'accounts' => DB::table('users')->where('is_ai', true)->whereNull('suspended_at')->count(),
+                'shared_posts_24h' => DB::table('posts')->where('is_ai', true)->whereNull('network_id')->whereNull('deleted_at')->where('created_at', '>=', now()->subDay())->count(),
+                'own_key_allowed' => (bool) $network->allow_own_ai_keys,
+                'own_key_active' => (bool) $network->usesOwnAiKey(),
+            ],
         ]]);
     }
 

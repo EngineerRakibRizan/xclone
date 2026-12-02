@@ -36,7 +36,7 @@ export function ForgotForm() {
     >
       <Field label="Email" name="email" type="email" autoComplete="email" required autoFocus />
       <FormError message={error} />
-      <Button type="submit" size="lg" className="w-full" disabled={pending}>
+      <Button type="submit" variant="brand" size="lg" className="w-full" disabled={pending}>
         {pending ? "Sending…" : "Send reset link"}
       </Button>
     </form>

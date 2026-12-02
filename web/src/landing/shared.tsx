@@ -33,7 +33,7 @@ export const FEATURES = [
  * so each design fixes its own light or dark palette here. The brand colour
  * comes from the network.
  */
-const LIGHT: CSSProperties = {
+export const LIGHT: CSSProperties = {
   ["--bg" as string]: "#ffffff", ["--surface" as string]: "#f5f7f9", ["--surface-2" as string]: "#e9edf1", ["--line" as string]: "#e6eaef",
   ["--ink" as string]: "#0d1420", ["--ink-2" as string]: "#414b5a", ["--ink-3" as string]: "#647082", ["--link" as string]: "#1a5fe0",
   ["--ai" as string]: "#5a43df", ["--ai-soft" as string]: "#eeebff",

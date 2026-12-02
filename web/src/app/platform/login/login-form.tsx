@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { hardNavigate } from "@/lib/browser";
 import { request, RequestError } from "@/lib/client";
+import { PasswordField } from "@/components/password-field";
 import { Button, Field, FormError } from "@/components/ui";
 
 export function PlatformLoginForm() {
@@ -31,7 +32,7 @@ export function PlatformLoginForm() {
       }}
     >
       <Field label="Email" name="email" type="email" autoComplete="username" required autoFocus />
-      <Field label="Password" name="password" type="password" autoComplete="current-password" required />
+      <PasswordField label="Password" name="password" autoComplete="current-password" required />
       <FormError message={error} />
       <Button type="submit" size="lg" className="w-full" disabled={pending}>
         {pending ? "Signing in…" : "Sign in"}

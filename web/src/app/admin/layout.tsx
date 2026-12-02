@@ -1,31 +1,44 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { BrandLogo } from "@/components/brand";
-import { AdminTabs } from "./admin-tabs";
+import { Pill } from "@/components/admin/kit";
+import { DashShell } from "@/components/admin/shell";
+import { SideNav } from "@/components/admin/side-nav";
 
 export const metadata: Metadata = { title: { default: "Admin", template: "%s | Admin" }, robots: { index: false } };
 
-/** A community's own admin panel: wider than the feed, with its own tabs. */
+/** A community's own admin dashboard. */
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mx-auto w-full max-w-[1040px] px-4 pb-16 sm:px-6">
-      <header className="flex h-16 items-center justify-between gap-4">
-        <span className="flex min-w-0 items-center gap-3">
-          <BrandLogo size={30} />
-          <span className="rounded-full bg-ink/[0.07] px-2.5 py-0.5 text-[0.8125rem] font-semibold text-ink-2">Admin</span>
-        </span>
-        <Link href="/home" className="inline-flex shrink-0 items-center gap-2 text-[0.9375rem] font-semibold text-ink-2 hover:text-ink">
-          <ArrowLeft size={16} aria-hidden="true" /> Back to the feed
-        </Link>
-      </header>
-      <div className="mb-6 border-b border-line">
-        <Suspense fallback={<div className="h-[46px]" />}>
-          <AdminTabs />
+    <DashShell
+      brand={
+        <>
+          <span className="min-w-0">
+            <BrandLogo size={28} />
+          </span>
+          <Pill>Admin</Pill>
+        </>
+      }
+      nav={
+        <Suspense fallback={<div className="skeleton h-10" />}>
+          <SideNav
+            label="Admin sections"
+            root="/admin"
+            items={[
+              { href: "/admin", label: "Dashboard", icon: "dashboard" },
+              { href: "/admin/landing", label: "Landing page", icon: "landing" },
+              { href: "/admin/members", label: "Members", icon: "members" },
+              { href: "/admin/connections", label: "AI and email", icon: "settings" },
+            ]}
+            more={[
+              { href: "/?preview=1", label: "View landing page", icon: "external", newTab: true },
+              { href: "/home", label: "Back to the feed", icon: "feed" },
+            ]}
+          />
         </Suspense>
-      </div>
+      }
+    >
       {children}
-    </div>
+    </DashShell>
   );
 }
