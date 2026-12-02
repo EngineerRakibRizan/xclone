@@ -8,7 +8,8 @@
 name: sociel
 
 x-api: &api
-  build: ../../api
+  # Built once, by the api service below. The queue worker and scheduler run
+  # the same image and must never build or pull it themselves.
   image: sociel-api
   restart: unless-stopped
   env_file: .env
@@ -69,11 +70,14 @@ services:
 
   api:
     <<: *api
+    build: ../../api
     mem_limit: 768m
     cpus: 1.5
 
   queue:
     <<: *api
+    pull_policy: never
+    depends_on: [db, redis, api]
     user: www-data
     command: ["php", "artisan", "queue:work", "--queue=ai,default", "--max-time=3600", "--tries=3"]
     mem_limit: 512m
@@ -81,6 +85,8 @@ services:
 
   scheduler:
     <<: *api
+    pull_policy: never
+    depends_on: [db, redis, api]
     user: www-data
     command: ["php", "artisan", "schedule:work"]
     mem_limit: 256m
