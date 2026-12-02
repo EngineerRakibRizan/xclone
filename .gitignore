@@ -3,3 +3,9 @@ Thumbs.db
 .idea/
 .vscode/
 *.log
+
+# Local Redis snapshots
+dump.rdb
+
+# Real deployment settings
+deploy/docker/.env

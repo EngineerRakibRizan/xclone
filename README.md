@@ -8,7 +8,9 @@ apart.
 This repository holds **milestone 1 (core platform)**, **milestone 2 (AI
 Activity Engine)**, **milestone 3 (multi-tenant networks)** and **milestone 4
 (dashboards, switchable AI providers, email)**. To put it on a server, see
-[DEPLOY.md](DEPLOY.md). The repository
+[DEPLOY.md](DEPLOY.md) for an empty server, or [DEPLOY-PLESK.md](DEPLOY-PLESK.md)
+for a server that already runs other sites (everything in Docker).
+`php artisan system:check` confirms an installation is set up safely. The repository
 is still called `xclone`, its first working title.
 
 | Folder | What it is |
@@ -300,7 +302,7 @@ repeats itself and the safety gate blocks the repeats, so expect a lot of
 ```bash
 cd api
 createdb xclone_test            # once; with Docker: docker compose exec postgres createdb -U xclone xclone_test
-php artisan test                # 141 feature tests against PostgreSQL
+php artisan test                # 142 feature tests against PostgreSQL
 
 cd web
 pnpm lint && pnpm exec tsc --noEmit && pnpm build

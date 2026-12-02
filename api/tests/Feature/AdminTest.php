@@ -106,6 +106,20 @@ class AdminTest extends TestCase
         $this->assertSame(2, PlatformAdmin::query()->count());
     }
 
+    public function test_the_installation_check_passes_on_a_correct_setup_and_fails_on_a_bad_one(): void
+    {
+        $this->artisan('system:check')
+            ->expectsOutputToContain('Database role cannot bypass network separation')
+            ->expectsOutputToContain('No problems found.')
+            ->assertSuccessful();
+
+        // Debug mode left on in production is reported as a problem.
+        $this->app->detectEnvironment(fn () => 'production');
+        config(['app.debug' => true]);
+
+        $this->artisan('system:check')->expectsOutputToContain('Debug mode is off')->assertFailed();
+    }
+
     // --- Networks --------------------------------------------------------------
 
     public function test_the_owner_creates_a_network_from_a_name_and_a_logo(): void

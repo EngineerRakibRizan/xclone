@@ -1,5 +1,10 @@
 # Deploying Sociel Bar on a VPS
 
+> **This guide is for an empty server.** If the server already runs other
+> websites (Plesk, CloudPanel, cPanel), use [DEPLOY-PLESK.md](DEPLOY-PLESK.md)
+> instead. The Caddy step here takes ports 80 and 443 and would take those
+> sites offline.
+
 One clean Ubuntu 24.04 server (4 vCPU / 8 GB to start), with Caddy, PM2,
 PHP-FPM, PostgreSQL and Redis. These steps have not been run end to end on a
 live server yet; treat the first run as a test and expect small corrections.
