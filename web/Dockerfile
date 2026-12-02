@@ -2,8 +2,11 @@ FROM node:22-alpine
 
 RUN npm install -g pnpm@10.28.0
 
-USER node
+# Made by hand and handed to the node user. Docker's older builder creates
+# a WORKDIR as root even after USER, which would leave it unwritable.
+RUN mkdir -p /home/node/app && chown node:node /home/node/app
 WORKDIR /home/node/app
+USER node
 
 COPY --chown=node:node package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
