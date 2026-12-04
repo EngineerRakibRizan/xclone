@@ -27,6 +27,10 @@ class Settings
         'ai.market.twelvedata_key' => 'ai.market.twelvedata.key',
         'ai.news.driver' => 'ai.news.driver',
         'ai.news.newsdata_key' => 'ai.news.newsdata.key',
+        'ai.media.driver' => 'ai.media.driver',
+        'ai.media.pixabay_key' => 'ai.media.pixabay.key',
+        'ai.media.image_chance' => 'ai.media.image_chance',
+        'ai.media.video_chance' => 'ai.media.video_chance',
         'ai.provider' => 'ai.text.driver',
         'ai.daily_budget_usd' => 'ai.budget.daily_usd',
         'ai.max_actions_per_tick' => 'ai.planner.max_actions_per_tick',
@@ -43,12 +47,14 @@ class Settings
         'mail.from_name' => 'mail.from.name',
     ];
 
-    private const SECRETS = ['ai.anthropic.key', 'ai.openai.key', 'ai.gemini.key', 'mail.resend_key', 'ai.market.twelvedata_key', 'ai.news.newsdata_key'];
+    private const SECRETS = ['ai.anthropic.key', 'ai.openai.key', 'ai.gemini.key', 'mail.resend_key', 'ai.market.twelvedata_key', 'ai.news.newsdata_key', 'ai.media.pixabay_key'];
 
     /** What the dashboard may choose. The price simulator is for development and is never offered. */
     public const MARKET_DRIVERS = ['none', 'twelvedata'];
 
     public const NEWS_DRIVERS = ['none', 'newsdata'];
+
+    public const MEDIA_DRIVERS = ['none', 'pixabay'];
 
     /** @var array<string, ?string>|null */
     private ?array $saved = null;

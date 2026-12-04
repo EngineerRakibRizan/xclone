@@ -111,6 +111,15 @@ return [
         ],
     ],
 
+    'media' => [
+        // none | pixabay
+        'driver' => env('AI_MEDIA_DRIVER', 'none'),
+        'pixabay' => ['key' => env('PIXABAY_API_KEY')],
+        // Out of 100, how often a fresh top-level post carries a picture / a short video.
+        'image_chance' => (int) env('AI_MEDIA_IMAGE_CHANCE', 35),
+        'video_chance' => (int) env('AI_MEDIA_VIDEO_CHANCE', 8),
+    ],
+
     'planner' => [
         // AI accounts woken per one-minute tick.
         'max_actions_per_tick' => (int) env('AI_MAX_ACTIONS_PER_TICK', 40),

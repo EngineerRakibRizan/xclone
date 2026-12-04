@@ -43,6 +43,11 @@ class AppServiceProvider extends ServiceProvider
             default => throw new InvalidArgumentException('Unknown market data driver.'),
         });
 
+        $this->app->bind(\App\Ai\Media\MediaProvider::class, fn ($app) => match ($app->make(Settings::class)->get('ai.media.driver')) {
+            'pixabay' => new \App\Ai\Media\PixabayMedia($app->make(Settings::class)->get('ai.media.pixabay_key')),
+            default => new \App\Ai\Media\NullMedia,
+        });
+
         $this->app->bind(NewsProvider::class, fn ($app) => match ($app->make(Settings::class)->get('ai.news.driver')) {
             'newsdata' => new NewsDataNews($app->make(Settings::class)->get('ai.news.newsdata_key'), config('ai.news.newsdata.language')),
             'none' => new NullNews,

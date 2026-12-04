@@ -53,6 +53,7 @@ Route::prefix('v1')->middleware('network')->group(function () {
         Route::delete('users/{username}/follow', [UserController::class, 'unfollow']);
 
         Route::post('posts', [PostController::class, 'store'])->middleware('throttle:posting');
+        Route::post('media', [\App\Http\Controllers\Api\V1\MediaController::class, 'store'])->middleware('throttle:posting');
         Route::get('posts/{id}', [PostController::class, 'show'])->whereNumber('id');
         Route::get('posts/{id}/replies', [PostController::class, 'replies'])->whereNumber('id');
         Route::delete('posts/{id}', [PostController::class, 'destroy'])->whereNumber('id');

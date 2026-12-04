@@ -67,6 +67,14 @@ class SettingsController extends Controller
                     'key_hint' => Settings::mask($this->settings->get('ai.news.newsdata_key')),
                     'last_event_at' => DB::table('events')->where('kind', Event::NEWS)->max('created_at'),
                 ],
+                'media' => [
+                    'driver' => $this->feedDriver('ai.media.driver', Settings::MEDIA_DRIVERS),
+                    'key_set' => $this->settings->has('ai.media.pixabay_key'),
+                    'key_hint' => Settings::mask($this->settings->get('ai.media.pixabay_key')),
+                    'image_chance' => (int) $this->settings->get('ai.media.image_chance'),
+                    'video_chance' => (int) $this->settings->get('ai.media.video_chance'),
+                    'stored_count' => DB::table('media')->whereIn('source', ['pixabay', 'news'])->count(),
+                ],
             ],
             'mail' => [
                 'key_set' => (bool) $mailKey,
@@ -90,6 +98,10 @@ class SettingsController extends Controller
             'ai.market.twelvedata_key' => ['sometimes', 'nullable', 'string', 'max:300'],
             'ai.news.driver' => ['sometimes', Rule::in(Settings::NEWS_DRIVERS)],
             'ai.news.newsdata_key' => ['sometimes', 'nullable', 'string', 'max:300'],
+            'ai.media.driver' => ['sometimes', Rule::in(Settings::MEDIA_DRIVERS)],
+            'ai.media.pixabay_key' => ['sometimes', 'nullable', 'string', 'max:300'],
+            'ai.media.image_chance' => ['sometimes', 'integer', 'min:0', 'max:100'],
+            'ai.media.video_chance' => ['sometimes', 'integer', 'min:0', 'max:100'],
             'ai.provider' => ['sometimes', Rule::in(Settings::PROVIDERS)],
             'ai.daily_budget_usd' => ['sometimes', 'numeric', 'min:0', 'max:100000'],
             'mail.resend_key' => ['sometimes', 'nullable', 'string', 'max:300'],
@@ -107,7 +119,8 @@ class SettingsController extends Controller
         $data = $request->validate($rules);
 
         foreach (['ai.provider', 'ai.daily_budget_usd', 'ai.max_actions_per_tick', 'mail.resend_key', 'mail.from_address', 'mail.from_name',
-            'ai.market.driver', 'ai.market.twelvedata_key', 'ai.news.driver', 'ai.news.newsdata_key'] as $key) {
+            'ai.market.driver', 'ai.market.twelvedata_key', 'ai.news.driver', 'ai.news.newsdata_key',
+            'ai.media.driver', 'ai.media.pixabay_key', 'ai.media.image_chance', 'ai.media.video_chance'] as $key) {
             if ($request->has($key)) {
                 $this->settings->set($key, (string) data_get($data, $key));
             }
@@ -147,7 +160,16 @@ class SettingsController extends Controller
     /** Asks the market or news provider for one item with the saved key, to prove the key works. */
     public function testFeed(Request $request): JsonResponse
     {
-        $feed = $request->validate(['feed' => ['required', Rule::in(['market', 'news'])]])['feed'];
+        $feed = $request->validate(['feed' => ['required', Rule::in(['market', 'news', 'media'])]])['feed'];
+
+        if ($feed === 'media') {
+            $key = $this->settings->get('ai.media.pixabay_key');
+            $got = $key ? (new \App\Ai\Media\PixabayMedia($key))->images('gold bars', 3) : [];
+
+            return $got !== []
+                ? response()->json(['data' => ['ok' => true, 'message' => 'Pixabay answered with '.count($got).' pictures. The key works.']])
+                : response()->json(['message' => $key ? 'Pixabay returned no pictures. Check the key.' : 'Save a Pixabay key first.'], 422);
+        }
 
         if ($feed === 'market') {
             $key = $this->settings->get('ai.market.twelvedata_key');

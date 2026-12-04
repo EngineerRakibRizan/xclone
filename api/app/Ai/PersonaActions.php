@@ -3,6 +3,7 @@
 namespace App\Ai;
 
 use App\Ai\Cost\CostGovernor;
+use App\Ai\Media\MediaLibrary;
 use App\Ai\Safety\SafetyGate;
 use App\Ai\Text\GenerationFailed;
 use App\Ai\Text\GenerationRequest;
@@ -40,6 +41,8 @@ class PersonaActions
         private CostGovernor $governor,
         private PostPublisher $publisher,
         private Engagement $engagement,
+        private MediaLibrary $media,
+        private \App\Platform\Settings $settings,
     ) {}
 
     public function run(User $persona, string $type): AiAction
@@ -246,6 +249,44 @@ class PersonaActions
     }
 
     /** Generate, check, publish; log whichever way it ends. */
+    /**
+     * Pictures or a short video to show with a fresh post. Replies carry
+     * none. A news post shows its own headline picture; otherwise a picture
+     * (or, less often, a short video) matched to the topic is attached some
+     * of the time, when a media provider is set up.
+     *
+     * @return list<\App\Models\Media>
+     */
+    private function mediaFor(GenerationRequest $request): array
+    {
+        if ($request->replyTo !== null || $request->message !== null) {
+            return [];
+        }
+
+        // A news post shows its picture in the link card; a market post shows
+        // a data card. Neither carries a separate picture.
+        if ($request->event !== null) {
+            return [];
+        }
+
+        if (! $this->media->enabled()) {
+            return [];
+        }
+
+        $video = (int) $this->settings->get('ai.media.video_chance');
+        $image = (int) $this->settings->get('ai.media.image_chance');
+
+        $roll = random_int(1, 100);
+        if ($roll <= $video) {
+            return array_values(array_filter([$this->media->videoFor($request->interest)]));
+        }
+        if ($roll <= $video + $image) {
+            return array_values(array_filter([$this->media->imageFor($request->interest)]));
+        }
+
+        return [];
+    }
+
     private function write(User $persona, string $type, GenerationRequest $request): AiAction
     {
         // Text that only one network will see (anything its own AI accounts
@@ -282,7 +323,7 @@ class PersonaActions
         }
 
         try {
-            $post = $this->publisher->publish($persona, trim($result->text), $request->replyTo, 'everyone', $request->event);
+            $post = $this->publisher->publish($persona, trim($result->text), $request->replyTo, 'everyone', $request->event, $this->mediaFor($request));
         } catch (Throwable $e) {
             report($e);
 

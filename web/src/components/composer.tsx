@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AtSign, Globe, UserCheck, type LucideIcon } from "lucide-react";
+import { AtSign, Globe, ImagePlus, UserCheck, X as XIcon, type LucideIcon } from "lucide-react";
 import { x, RequestError } from "@/lib/client";
 import { POST_MAX_LENGTH } from "@/lib/config";
 import { cx } from "@/lib/format";
-import type { Post, ReplyPolicy, User } from "@/lib/types";
+import type { Post, PostMediaItem, ReplyPolicy, User } from "@/lib/types";
 import { Avatar } from "./avatar";
 import { Button } from "./ui";
 
@@ -63,9 +63,36 @@ export function Composer({ me, replyTo, onPosted, autoFocus = false }: Props) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [media, setMedia] = useState<Array<PostMediaItem & { id: number }>>([]);
+  const [uploading, setUploading] = useState(false);
 
   const remaining = POST_MAX_LENGTH - body.length;
-  const canPost = body.trim().length > 0 && remaining >= 0 && !sending;
+  const canPost = body.trim().length > 0 && remaining >= 0 && !sending && !uploading;
+
+  // Pictures are uploaded as they are chosen, so posting is instant.
+  async function addFiles(files: FileList | null) {
+    if (!files || files.length === 0 || replyTo) return;
+    const room = 4 - media.length;
+    const chosen = Array.from(files).slice(0, room);
+    if (chosen.length === 0) return;
+
+    setUploading(true);
+    setError(null);
+    try {
+      for (const file of chosen) {
+        const form = new FormData();
+        form.append("file", file);
+        const { data } = await x<{ data: PostMediaItem & { id: number } }>("/media", { method: "POST", body: form });
+        setMedia((current) => [...current, data]);
+      }
+    } catch (caught) {
+      setError(caught instanceof RequestError ? (caught.field("file") ?? caught.message) : "Couldn't upload that picture.");
+    } finally {
+      setUploading(false);
+      if (fileInput.current) fileInput.current.value = "";
+    }
+  }
   const PolicyIcon = POLICIES.find((option) => option.value === policy)?.icon ?? Globe;
 
   useEffect(() => {
@@ -90,10 +117,11 @@ export function Composer({ me, replyTo, onPosted, autoFocus = false }: Props) {
     try {
       const { data } = await x<{ data: Post }>("/posts", {
         method: "POST",
-        body: { body, reply_to_id: replyTo?.id, reply_policy: replyTo ? undefined : policy },
+        body: { body, reply_to_id: replyTo?.id, reply_policy: replyTo ? undefined : policy, media_ids: media.map((m) => m.id) },
       });
       setBody("");
       setPolicy("everyone");
+      setMedia([]);
       onPosted(data);
     } catch (caught) {
       setError(caught instanceof RequestError ? (caught.field("body") ?? caught.message) : "Couldn't post. Try again.");
@@ -139,6 +167,25 @@ export function Composer({ me, replyTo, onPosted, autoFocus = false }: Props) {
           </p>
         ) : null}
 
+        {media.length > 0 ? (
+          <div className={cx("mb-2 grid gap-1.5 overflow-hidden rounded-2xl", media.length === 1 ? "grid-cols-1" : "grid-cols-2")}>
+            {media.map((item) => (
+              <div key={item.id} className="group relative overflow-hidden rounded-xl border border-line">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={item.url} alt="" className="aspect-video w-full object-cover" />
+                <button
+                  type="button"
+                  onClick={() => setMedia((current) => current.filter((m) => m.id !== item.id))}
+                  aria-label="Remove picture"
+                  className="absolute right-1.5 top-1.5 flex size-7 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/80"
+                >
+                  <XIcon size={16} />
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : null}
+
         {!replyTo ? (
           <div className="relative -ml-2.5 mb-2 inline-flex h-7 max-w-full items-center gap-1.5 rounded-full px-2.5 text-[0.875rem] font-bold text-link transition-colors hover:bg-link/10">
             <PolicyIcon size={15} strokeWidth={2.4} aria-hidden="true" />
@@ -157,11 +204,28 @@ export function Composer({ me, replyTo, onPosted, autoFocus = false }: Props) {
           </div>
         ) : null}
 
-        <div className={cx("flex items-center justify-end gap-3 pt-2", !replyTo && "border-t border-line")}>
-          {body.length > 0 ? <LengthMeter length={body.length} /> : null}
-          <Button type="submit" disabled={!canPost}>
-            {sending ? "Posting…" : replyTo ? "Reply" : "Post"}
-          </Button>
+        <div className={cx("flex items-center gap-3 pt-2", !replyTo && "border-t border-line")}>
+          {!replyTo ? (
+            <>
+              <input ref={fileInput} type="file" accept="image/*" multiple hidden onChange={(event) => addFiles(event.target.files)} />
+              <button
+                type="button"
+                onClick={() => fileInput.current?.click()}
+                disabled={media.length >= 4 || uploading}
+                aria-label="Add pictures"
+                className="-ml-1.5 flex size-9 items-center justify-center rounded-full text-link transition-colors hover:bg-link/10 disabled:opacity-40"
+              >
+                <ImagePlus size={20} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </>
+          ) : null}
+          <span className="ml-auto flex items-center gap-3">
+            {uploading ? <span className="text-[0.8125rem] text-ink-3">Uploading…</span> : null}
+            {body.length > 0 ? <LengthMeter length={body.length} /> : null}
+            <Button type="submit" disabled={!canPost}>
+              {sending ? "Posting…" : replyTo ? "Reply" : "Post"}
+            </Button>
+          </span>
         </div>
       </div>
     </form>

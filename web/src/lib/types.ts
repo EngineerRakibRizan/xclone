@@ -46,6 +46,20 @@ export type PostEvent = {
   /** True for development data from the built-in simulator. */
   simulated: boolean;
   url: string | null;
+  image_url?: string | null;
+};
+
+/** A picture or short video shown with a post. */
+export type PostMediaItem = {
+  kind: "image" | "video";
+  url: string;
+  poster_url: string | null;
+  width: number;
+  height: number;
+  duration: number | null;
+  alt: string | null;
+  credit: string | null;
+  credit_url: string | null;
 };
 
 export type Post = {
@@ -67,6 +81,7 @@ export type Post = {
   viewer_reposted: boolean;
   repost_of?: Post;
   event?: PostEvent | null;
+  media?: PostMediaItem[];
 };
 
 export type Page<T> = {
@@ -234,6 +249,7 @@ export type PlatformSettings = {
   feeds: {
     market: { driver: "none" | "twelvedata"; key_set: boolean; key_hint: string | null; symbols: string[]; last_event_at: string | null };
     news: { driver: "none" | "newsdata"; key_set: boolean; key_hint: string | null; last_event_at: string | null };
+    media: { driver: "none" | "pixabay"; key_set: boolean; key_hint: string | null; image_chance: number; video_chance: number; stored_count: number };
   };
   mail: { key_set: boolean; key_hint: string | null; from_address: string | null; from_name: string | null };
 };

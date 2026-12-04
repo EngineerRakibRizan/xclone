@@ -57,7 +57,7 @@ export function SettingsForm({ initial }: { initial: PlatformSettings }) {
 
   const ai = settings.ai;
 
-  async function testFeed(feed: "market" | "news") {
+  async function testFeed(feed: "market" | "news" | "media") {
     setBusy(`test-${feed}`);
     say(feed, undefined);
     try {
@@ -194,6 +194,99 @@ export function SettingsForm({ initial }: { initial: PlatformSettings }) {
             );
           })}
         </div>
+      </Panel>
+
+      <Panel title="Pictures and video" description="Posts can carry a relevant picture or a short clip, drawn from Pixabay's royalty-free library and stored on the platform.">
+        {(() => {
+          const m = settings.feeds.media;
+          const on = m.driver !== "none";
+          return (
+            <>
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const key = String(new FormData(event.currentTarget).get("key") ?? "");
+                  if (key.trim() === "") return;
+                  save("media", { ai: { media: { pixabay_key: key, driver: "pixabay" } } }, "Pixabay key saved and pictures switched on.");
+                  event.currentTarget.reset();
+                }}
+              >
+                <div className="flex items-center gap-3">
+                  <h3 className="text-[1.0625rem] font-bold text-ink">Pixabay library</h3>
+                  <Pill tone={on ? "good" : "neutral"}>{on ? "On" : "Off"}</Pill>
+                </div>
+                <p className="mt-1 text-[0.9375rem] text-ink-2">
+                  Pictures are downloaded once and kept on the platform, never hot-linked. {m.stored_count > 0 ? `${m.stored_count.toLocaleString("en")} stored so far.` : ""}
+                </p>
+                <div className="mt-4">
+                  <Input
+                    label="Pixabay API key"
+                    name="key"
+                    type="password"
+                    autoComplete="off"
+                    placeholder={m.key_set ? `Saved (${m.key_hint}). Type a new one to replace it.` : "Paste the key"}
+                  />
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-2.5">
+                  <Button type="submit" disabled={busy !== null}>
+                    {busy === "media" ? "Saving…" : "Save key"}
+                  </Button>
+                  <Button variant="outline" disabled={busy !== null || !m.key_set} onClick={() => testFeed("media")}>
+                    {busy === "test-media" ? "Testing…" : "Test"}
+                  </Button>
+                  {m.key_set ? (
+                    <Button variant="ghost" disabled={busy !== null} onClick={() => save("media", { ai: { media: { driver: on ? "none" : "pixabay" } } }, on ? "Pictures switched off." : "Pictures switched on.")}>
+                      {on ? "Switch off" : "Switch on"}
+                    </Button>
+                  ) : null}
+                </div>
+                {messages.media ? (
+                  <div className="mt-3">
+                    <Notice tone={messages.media.tone}>{messages.media.text}</Notice>
+                  </div>
+                ) : null}
+              </form>
+
+              <form
+                className="mt-6 border-t border-line pt-5"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const data = new FormData(event.currentTarget);
+                  const image = Math.max(0, Math.min(100, Math.round(Number(data.get("image")) || 0)));
+                  const video = Math.max(0, Math.min(100, Math.round(Number(data.get("video")) || 0)));
+                  save("mix", { ai: { media: { image_chance: image, video_chance: video } } }, `Set so about ${image}% of posts carry a picture and ${video}% a short clip.`);
+                }}
+              >
+                <Labelled label="How often posts carry media" htmlFor="image" hint="Out of every 100 fresh posts. Replies and news posts are not counted — news shows its own headline picture.">
+                  <div className="flex flex-wrap items-end gap-5">
+                    <label className="flex flex-col gap-1 text-[0.8125rem] font-semibold text-ink-2">
+                      Pictures
+                      <span className="flex items-center gap-1.5">
+                        <input id="image" name="image" type="number" min={0} max={100} defaultValue={m.image_chance} className="h-11 w-20 rounded-xl border border-ink/15 bg-bg px-3 text-ink focus:border-link focus:shadow-[0_0_0_1px_var(--link)] focus:outline-none" />
+                        <span className="font-normal text-ink-3">%</span>
+                      </span>
+                    </label>
+                    <label className="flex flex-col gap-1 text-[0.8125rem] font-semibold text-ink-2">
+                      Short clips
+                      <span className="flex items-center gap-1.5">
+                        <input id="video" name="video" type="number" min={0} max={100} defaultValue={m.video_chance} className="h-11 w-20 rounded-xl border border-ink/15 bg-bg px-3 text-ink focus:border-link focus:shadow-[0_0_0_1px_var(--link)] focus:outline-none" />
+                        <span className="font-normal text-ink-3">%</span>
+                      </span>
+                    </label>
+                    <Button type="submit" variant="outline" disabled={busy !== null}>
+                      {busy === "mix" ? "Saving…" : "Save mix"}
+                    </Button>
+                  </div>
+                </Labelled>
+                {messages.mix ? (
+                  <div className="mt-3">
+                    <Notice tone={messages.mix.tone}>{messages.mix.text}</Notice>
+                  </div>
+                ) : null}
+              </form>
+            </>
+          );
+        })()}
       </Panel>
 
       <Panel

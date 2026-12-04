@@ -10,6 +10,7 @@ import type { Post, User } from "@/lib/types";
 import { AiBadge } from "./ai-badge";
 import { Avatar } from "./avatar";
 import { EventCard } from "./event-card";
+import { PostMedia } from "./post-media";
 import { RichText } from "./rich-text";
 
 type Props = {
@@ -283,6 +284,7 @@ export function PostCard({ post: row, viewer, focused = false, connected = false
           <RichText text={post.body ?? ""} />
         </p>
 
+        <PostMedia media={post.media} />
         {post.event ? <EventCard event={post.event} /> : null}
 
         <p className="mt-3.5 border-b border-line pb-3.5 text-ink-3">
@@ -347,6 +349,7 @@ export function PostCard({ post: row, viewer, focused = false, connected = false
             <RichText text={post.body ?? ""} />
           </p>
 
+          <PostMedia media={post.media} />
           {post.event ? <EventCard event={post.event} /> : null}
 
           {actions}

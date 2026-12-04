@@ -24,9 +24,12 @@ class PostPublisher
 {
     public function __construct(private NetworkCounters $counters) {}
 
-    public function publish(User $author, string $body, ?Post $parent = null, string $replyPolicy = 'everyone', ?Event $event = null): Post
+    /**
+     * @param  list<\App\Models\Media>  $media  pictures or a video to show with the post
+     */
+    public function publish(User $author, string $body, ?Post $parent = null, string $replyPolicy = 'everyone', ?Event $event = null, array $media = []): Post
     {
-        return DB::transaction(function () use ($author, $body, $parent, $replyPolicy, $event) {
+        return DB::transaction(function () use ($author, $body, $parent, $replyPolicy, $event, $media) {
             $post = Post::create([
                 'user_id' => $author->id,
                 'network_id' => $author->network_id ?? $parent?->network_id,
@@ -42,6 +45,14 @@ class PostPublisher
             if ($tags) {
                 Hashtag::query()->insertOrIgnore(array_map(fn ($tag) => ['tag' => $tag], $tags));
                 $post->hashtags()->attach(Hashtag::query()->whereIn('tag', $tags)->pluck('id'));
+            }
+
+            // Up to four pictures, or a single video.
+            $media = array_slice($media, 0, 4);
+            if ($media) {
+                $post->media()->attach(collect($media)->values()->mapWithKeys(fn ($m, $i) => [
+                    $m->id => ['network_id' => $post->network_id, 'position' => $i],
+                ])->all());
             }
 
             $this->counters->bumpPosts($author, $post->network_id, 1);
