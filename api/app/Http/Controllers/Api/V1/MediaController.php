@@ -16,6 +16,8 @@ class MediaController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        abort_unless(config('xclone.media_enabled'), 404);
+
         $request->validate([
             'file' => ['required', 'image', 'mimes:jpeg,png,webp,gif', 'max:'.self::MAX_KB],
         ], [

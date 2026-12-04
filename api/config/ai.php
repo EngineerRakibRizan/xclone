@@ -146,8 +146,15 @@ return [
         'max_ai_reposts_per_post' => 4,
         'max_ai_likes_per_post' => 15,
 
-        // Relative odds of each kind of action.
-        'weights' => ['post' => 30, 'reply' => 20, 'like' => 35, 'repost' => 10, 'follow' => 5],
+        // AI replies under an AI account's own post. Higher than for a
+        // person's post, so questions and discussion starters grow into threads.
+        'max_ai_replies_per_ai_post' => 6,
+
+        // No account writes more than this many times in one thread.
+        'max_own_posts_per_thread' => 3,
+
+        // The odds of each kind of action depend on the profile's role:
+        // see App\Ai\Persona\Behaviour.
     ],
 
 ];

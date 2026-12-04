@@ -2,6 +2,7 @@
 
 namespace App\Ai\Text;
 
+use App\Ai\Persona\Behaviour;
 use App\Models\Event;
 use App\Models\Interest;
 
@@ -26,7 +27,8 @@ class Prompts
         Write one post in the account's voice. Output only the post text, with no quotation marks, preamble or explanation.
 
         Hard rules:
-        - Plain text, under 260 characters. At most two hashtags, at the end.
+        - Plain text, under 260 characters. At most two hashtags, at the end, and only if the request asks for one.
+        - Write the way people post: no headings, no lists, no sign-off, and never start with "As a" or by restating the request.
         - Never write a price, percentage, level, target, date or any other number. Verified figures are shown to readers separately, next to your post. Refer to "the move", "this session" and so on instead.
         - Never tell anyone to buy, sell, hold or invest, and never predict where a price will go. Share how you read the situation, the risks, or what you are watching.
         - Never promise or imply profit. No "guaranteed", "risk-free" or "easy money".
@@ -44,6 +46,7 @@ class Prompts
         $lines = [
             'Account name: '.$request->persona->name,
             'Voice: '.($profile['tone'] ?? 'measured').'. '.($profile['style'] ?? 'Short, clear sentences.'),
+            'Outlook: '.Behaviour::OUTLOOKS[Behaviour::outlookOf($request->persona)],
             'Language: '.($profile['language'] ?? 'en'),
             'Topic area: '.str_replace('-', ' ', $request->interest),
         ];
@@ -58,21 +61,69 @@ class Prompts
             $lines[] = '<post>'.self::clean($request->message).'</post>';
         } elseif ($request->replyTo) {
             $lines[] = '';
+            if ($request->thread && $request->thread->id !== $request->replyTo->id) {
+                $lines[] = 'The conversation started with this post:';
+                $lines[] = '<post>'.self::clean((string) $request->thread->body).'</post>';
+            }
             $lines[] = 'Write a short reply (one or two sentences, no hashtags) to this post:';
             $lines[] = '<post>'.self::clean((string) $request->replyTo->body).'</post>';
+            $lines[] = self::MOVES[$request->move] ?? self::MOVES['add'];
+            $lines[] = 'Reply to what it actually says. Do not repeat it back, and do not open with praise such as "Great point".';
         } elseif ($request->event) {
             $lines[] = '';
             $lines[] = 'Write a post reacting to this verified event:';
             $lines[] = self::describe($request->event);
+            if ($request->kind === 'question') {
+                $lines[] = 'Make it a question to other readers about what this could mean, without adding any facts of your own. End with a question mark.';
+            }
+            $lines[] = self::shape();
         } elseif ($request->trend !== null) {
             $lines[] = '';
             $lines[] = 'People here are posting with the hashtag #'.$request->trend.'. Write a short post that joins that conversation from the angle of your topic area, and end it with #'.$request->trend.'. You know nothing about why it is popular: do not guess at events, names or facts behind it.';
         } else {
             $lines[] = '';
-            $lines[] = 'Write a general observation or opinion about the topic area. It should make sense on any day, without referring to current events.';
+            $lines[] = self::KINDS[$request->kind] ?? self::KINDS['opinion'];
+            $lines[] = 'Angle: '.self::ANGLES[random_int(0, count(self::ANGLES) - 1)].'.';
+            $lines[] = 'It should make sense on any day, without referring to current events.';
+            $lines[] = self::shape();
         }
 
         return implode("\n", $lines);
+    }
+
+    /** What a fresh post is, when there is no event to react to. */
+    private const KINDS = [
+        'opinion' => 'Write an observation or opinion about the topic area: a view this account actually holds, stated plainly.',
+        'question' => 'Ask other people here one open question about the topic area: something they could answer from their own view or experience, not something with a single right answer. One or two sentences, ending with a question mark.',
+        'discussion' => 'Start a discussion: state one clear view on the topic area that reasonable people could disagree with, then ask whether others see it the same way.',
+    ];
+
+    /** How a reply responds to the post above it. */
+    private const MOVES = [
+        'agree' => 'You broadly agree. Say so in your own words and give the reason you find it convincing.',
+        'add' => 'Build on it: add one consideration, example or consequence the post did not mention.',
+        'followup' => 'Ask the author one follow-up question that would make their point clearer. End with a question mark.',
+        'pushback' => 'You see it differently. Disagree politely, and say which part you would question and why.',
+        'answer' => 'It asks a question. Answer it directly from the point of view of your topic area and outlook, as an opinion, not as fact.',
+    ];
+
+    /** A different way in each time, so thousands of posts on one topic do not read alike. */
+    private const ANGLES = [
+        'a common beginner mistake', 'a habit that pays off over time', 'something that is overrated', 'something that is underrated',
+        'a lesson usually learned the hard way', 'a myth worth retiring', 'what newcomers ask about most', 'what experienced people stop doing',
+        'a trade-off people rarely mention', 'how you tell good information from noise', 'what has changed in the last few years',
+        'what is unlikely to change', 'a small detail that matters more than it looks', 'the question you would put to an expert',
+        'what the popular view gets right', 'what the popular view gets wrong', 'where patience matters', 'where speed matters',
+        'what a healthy routine looks like', 'what you would tell someone starting today',
+    ];
+
+    /** Varies length and hashtags, the way a real timeline varies. */
+    private static function shape(): string
+    {
+        $length = ['Keep it to one short sentence.', 'One or two sentences.', 'Two or three sentences.'][random_int(0, 2)];
+        $tags = random_int(1, 100) <= 40 ? 'End with one relevant hashtag.' : 'No hashtags.';
+
+        return $length.' '.$tags;
     }
 
     /** Words only: direction and rough size, never the figure. */

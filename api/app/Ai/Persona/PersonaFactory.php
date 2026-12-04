@@ -185,8 +185,10 @@ class PersonaFactory
                 $username = $this->uniqueUsername($name, $takenUsernames, numbered: ! isset($names[$i]) && $nameStyle === 'person');
                 [$tone, $style] = self::VOICES[random_int(0, count(self::VOICES) - 1)];
                 $language = $languages[$i % count($languages)];
-                $activeHours = random_int(14, 18);
-                $actionsPerDay = random_int(8, 28);
+                $role = Behaviour::pickRole();
+                // Early birds, night owls and people who are always on.
+                $activeHours = [random_int(8, 11), random_int(12, 15), random_int(16, 20)][random_int(0, 2)];
+                $actionsPerDay = random_int(...Behaviour::pace($role));
 
                 $account = User::createAi([
                     'name' => $name,
@@ -198,6 +200,9 @@ class PersonaFactory
                         'style' => $style,
                         'language' => $language,
                         'primary_interest' => $primary->slug,
+                        // What it mostly does, and how it tends to see things.
+                        'role' => $role,
+                        'outlook' => Behaviour::pickOutlook(),
                         'actions_per_day' => $actionsPerDay,
                         // Hours are UTC. Spread so some accounts are awake at any time.
                         'active_from' => random_int(0, 23),

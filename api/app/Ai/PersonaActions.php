@@ -4,6 +4,7 @@ namespace App\Ai;
 
 use App\Ai\Cost\CostGovernor;
 use App\Ai\Media\MediaLibrary;
+use App\Ai\Persona\Behaviour;
 use App\Ai\Safety\SafetyGate;
 use App\Ai\Text\GenerationFailed;
 use App\Ai\Text\GenerationRequest;
@@ -78,7 +79,17 @@ class PersonaActions
             ? $this->trendFor($persona)
             : null;
 
-        return $this->write($persona, 'post', new GenerationRequest($persona, $interest, $event, trend: $trend));
+        // With nothing to react to, the profile's role decides what it
+        // writes: a view of its own, a question to the room, or a claim put
+        // up for discussion. An asker turns a headline into a question too.
+        $kind = match (true) {
+            $interest === Interest::POLITICS, $trend !== null => null,
+            $event === null => Behaviour::postKind($persona),
+            $event->kind === Event::NEWS && Behaviour::roleOf($persona) === 'asker' => 'question',
+            default => null,
+        };
+
+        return $this->write($persona, 'post', new GenerationRequest($persona, $interest, $event, trend: $trend, kind: $kind));
     }
 
     /**
@@ -141,12 +152,28 @@ class PersonaActions
             // Not already answered by this account.
             ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('posts as mine')
                 ->whereColumn('mine.reply_to_id', 'posts.id')->where('mine.user_id', $persona->id))
-            // Not already crowded with AI replies.
+            // Not already crowded with AI replies. A person's post gets a few;
+            // an AI account's own post may grow into a longer thread.
             ->whereRaw(
-                '(select count(*) from posts as ai_replies where ai_replies.reply_to_id = posts.id and ai_replies.is_ai and ai_replies.deleted_at is null) < ?',
-                [(int) config('ai.planner.max_ai_replies_per_post')]
+                '(select count(*) from posts as ai_replies where ai_replies.reply_to_id = posts.id and ai_replies.is_ai and ai_replies.deleted_at is null)'
+                .' < (case when posts.is_ai then ?::int else ?::int end)',
+                [(int) config('ai.planner.max_ai_replies_per_ai_post'), (int) config('ai.planner.max_ai_replies_per_post')]
+            )
+            // Nobody holds forth: a few turns in any one thread, then move on.
+            ->whereRaw(
+                '(select count(*) from posts as turns where turns.user_id = ? and turns.deleted_at is null'
+                .' and coalesce(turns.root_id, turns.id) = coalesce(posts.root_id, posts.id)) < ?',
+                [$persona->id, (int) config('ai.planner.max_own_posts_per_thread')]
             )
             ->orderBy('posts.is_ai') // people's posts first
+            // Most of the time, go where a conversation is: someone who
+            // answered this account, then open questions. Otherwise anywhere,
+            // so ordinary posts get replies too.
+            ->when(random_int(1, 100) <= 70, fn ($q) => $q->orderByRaw(
+                'case when exists (select 1 from posts as parent where parent.id = posts.reply_to_id and parent.user_id = ?) then 0'
+                ." when posts.body like '%?%' then 1 else 2 end",
+                [$persona->id]
+            ))
             ->inRandomOrder()
             ->first();
 
@@ -159,9 +186,18 @@ class PersonaActions
             return $this->log($persona, 'reply', AiAction::SKIPPED, 'sensitive_context', target: $target);
         }
 
-        $interest = $persona->ai_profile['primary_interest'] ?? 'business-economics';
+        // The post that started the thread, so a reply deep in a thread still knows what it is about.
+        $thread = $target->root_id ? Post::query()->whereNotNull('body')->find($target->root_id) : null;
 
-        return $this->write($persona, 'reply', new GenerationRequest($persona, $interest, replyTo: $target));
+        if ($thread && $this->gate->isSensitiveContext((string) $thread->body)) {
+            return $this->log($persona, 'reply', AiAction::SKIPPED, 'sensitive_context', target: $target);
+        }
+
+        $interest = $persona->ai_profile['primary_interest'] ?? 'business-economics';
+        // A question gets an answer; anything else, whatever fits the profile's outlook.
+        $move = str_contains((string) $target->body, '?') ? 'answer' : Behaviour::replyMove($persona);
+
+        return $this->write($persona, 'reply', new GenerationRequest($persona, $interest, replyTo: $target, move: $move, thread: $thread));
     }
 
     public function like(User $persona): AiAction
@@ -259,7 +295,7 @@ class PersonaActions
      */
     private function mediaFor(GenerationRequest $request): array
     {
-        if ($request->replyTo !== null || $request->message !== null) {
+        if (! config('xclone.media_enabled') || $request->replyTo !== null || $request->message !== null) {
             return [];
         }
 

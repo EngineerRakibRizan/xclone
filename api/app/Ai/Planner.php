@@ -3,6 +3,7 @@
 namespace App\Ai;
 
 use App\Ai\Cost\CostGovernor;
+use App\Ai\Persona\Behaviour;
 use App\Jobs\RunPersonaAction;
 use App\Models\Network;
 use App\Models\User;
@@ -59,7 +60,7 @@ class Planner
                 ->filter(fn (Network $network) => $network->usesOwnAiKey())->pluck('id')->flip();
 
             foreach ($due as $persona) {
-                $type = $this->chooseAction($canWrite || ($persona->network_id && $payingTheirOwn->has($persona->network_id)));
+                $type = $this->chooseAction($persona, $canWrite || ($persona->network_id && $payingTheirOwn->has($persona->network_id)));
 
                 DB::table('users')->where('id', $persona->id)->update([
                     'ai_next_action_at' => self::nextActionAt($persona->ai_profile ?? [], $now),
@@ -81,23 +82,16 @@ class Planner
         return $summary;
     }
 
-    private function chooseAction(bool $canWrite): string
+    /** Some profiles mostly post, some mostly answer, some mostly read: the role decides the odds. */
+    private function chooseAction(User $persona, bool $canWrite): string
     {
-        $weights = config('ai.planner.weights');
+        $weights = Behaviour::actionWeights($persona);
 
         if (! $canWrite) {
             unset($weights['post'], $weights['reply']);
         }
 
-        $roll = random_int(1, max(1, array_sum($weights)));
-        foreach ($weights as $type => $weight) {
-            $roll -= $weight;
-            if ($roll <= 0) {
-                return $type;
-            }
-        }
-
-        return 'like';
+        return Behaviour::weighted($weights);
     }
 
     /**

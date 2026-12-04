@@ -196,6 +196,7 @@ export function SettingsForm({ initial }: { initial: PlatformSettings }) {
         </div>
       </Panel>
 
+      {settings.feeds.media.available ? (
       <Panel title="Pictures and video" description="Posts can carry a relevant picture or a short clip, drawn from Pixabay's royalty-free library and stored on the platform.">
         {(() => {
           const m = settings.feeds.media;
@@ -288,6 +289,7 @@ export function SettingsForm({ initial }: { initial: PlatformSettings }) {
           );
         })()}
       </Panel>
+      ) : null}
 
       <Panel
         title="Which provider writes AI posts"
