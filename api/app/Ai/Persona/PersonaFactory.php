@@ -3,17 +3,25 @@
 namespace App\Ai\Persona;
 
 use App\Models\Interest;
+use App\Models\Network;
 use App\Models\User;
+use App\Tenancy\NetworkScope;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
  * Creates labelled AI accounts in bulk, each with its own name, voice,
  * interests and daily rhythm.
  *
- * Names are invented brand-style handles ("Aurum Desk"), never human names,
- * so an AI account can't be mistaken for a person even without its badge.
+ * Without a network the accounts are shared by every network. With one,
+ * they belong to it and are seen only there.
+ *
+ * Generated names are invented brand-style handles ("Aurum Desk"), never
+ * human names. The platform owner may supply names instead; whatever the
+ * name, the account is created through User::createAi() and so carries the
+ * AI label, which nothing can remove.
  */
 class PersonaFactory
 {
@@ -80,12 +88,18 @@ class PersonaFactory
     ];
 
     /**
+     * @param  int  $count  accounts with generated names
      * @param  list<string>  $interestSlugs  limit to these interests; empty means all
+     * @param  Network|null  $network  create them for this network only
+     * @param  list<string>  $names  accounts with these names, created in addition to $count
      * @return Collection<int, User>
      */
-    public function create(int $count, array $interestSlugs = []): Collection
+    public function create(int $count, array $interestSlugs = [], ?Network $network = null, array $names = []): Collection
     {
-        if ($count < 1 || $count > 20000) {
+        $names = array_values($names);
+        $total = $count + count($names);
+
+        if ($count < 0 || $total < 1 || $total > 20000) {
             throw new InvalidArgumentException('Create between 1 and 20,000 accounts at a time.');
         }
 
@@ -99,14 +113,19 @@ class PersonaFactory
             throw new InvalidArgumentException('No matching interests. Run the InterestSeeder first, or check the slugs.');
         }
 
-        $takenUsernames = User::query()->pluck('username')->map(fn ($u) => mb_strtolower($u))->flip();
-        $takenNames = User::query()->where('is_ai', true)->pluck('name')->flip();
+        // Every username anywhere, so a profile address never means two accounts.
+        $everyone = fn () => User::query()->withoutGlobalScope(NetworkScope::class);
+        $takenUsernames = $everyone()->pluck('username')->map(fn ($u) => mb_strtolower($u))->flip();
+        $takenNames = $everyone()->where('is_ai', true)
+            ->where(fn ($q) => $q->whereNull('network_id')->when($network, fn ($q) => $q->orWhere('network_id', $network->id)))
+            ->pluck('name')->flip();
         $created = collect();
 
-        DB::transaction(function () use ($count, $interests, &$takenUsernames, &$takenNames, $created) {
-            for ($i = 0; $i < $count; $i++) {
+        DB::transaction(function () use ($total, $names, $network, $interests, &$takenUsernames, &$takenNames, $created) {
+            for ($i = 0; $i < $total; $i++) {
                 $primary = $interests[$i % $interests->count()];
-                $name = $this->uniqueName($primary->slug, $takenNames);
+                $name = $names[$i] ?? $this->uniqueName($primary->slug, $takenNames);
+                $takenNames->put($name, true);
                 $username = $this->uniqueUsername($name, $takenUsernames);
                 [$tone, $style] = self::VOICES[random_int(0, count(self::VOICES) - 1)];
                 $activeHours = random_int(14, 18);
@@ -127,7 +146,7 @@ class PersonaFactory
                         'active_from' => random_int(0, 23),
                         'active_hours' => $activeHours,
                     ],
-                ]);
+                ], $network);
 
                 // The primary interest, plus sometimes a second one.
                 $ids = [$primary->id];
@@ -180,7 +199,8 @@ class PersonaFactory
 
     private function uniqueUsername(string $name, Collection &$taken): string
     {
-        $base = mb_substr(preg_replace('/[^a-z0-9]+/', '_', mb_strtolower($name)), 0, 16);
+        // Str::ascii turns "Élodie" into "Elodie" and transliterates other scripts where it can.
+        $base = mb_substr(preg_replace('/[^a-z0-9]+/', '_', mb_strtolower(Str::ascii($name))), 0, 16);
         $base = trim($base, '_') ?: 'ai_account';
         $candidate = $base;
 

@@ -24,7 +24,7 @@ class NetworkManage extends Command
                     $network->slug,
                     $network->name,
                     $network->status,
-                    User::query()->where('network_id', $network->id)->count(),
+                    User::query()->people()->where('network_id', $network->id)->count(),
                     $network->created_at->toDateString(),
                 ])->all(),
             );

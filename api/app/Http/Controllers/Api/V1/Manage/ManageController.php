@@ -36,7 +36,8 @@ class ManageController extends Controller
         $network = $this->current->get();
         $week = now()->subDays(7);
 
-        $members = fn () => DB::table('users')->where('network_id', $id);
+        // People only: the network's own AI accounts are never members.
+        $members = fn () => DB::table('users')->where('network_id', $id)->where('is_ai', false);
         $posts = fn (bool $ai) => DB::table('posts')->where('network_id', $id)->where('is_ai', $ai)->whereNull('deleted_at');
 
         $joined = Daily::counts($members());
@@ -61,7 +62,7 @@ class ManageController extends Controller
                 'ai_replies' => $replies[$day],
             ], Daily::days()),
 
-            'recent_members' => User::query()->where('network_id', $id)->orderByDesc('id')->limit(6)->get()
+            'recent_members' => User::query()->people()->where('network_id', $id)->orderByDesc('id')->limit(6)->get()
                 ->map(fn (User $user) => [
                     'id' => $user->id,
                     'name' => $user->name,
@@ -92,6 +93,8 @@ class ManageController extends Controller
             // The shared AI accounts every network sees. Never counted as members.
             'ai' => [
                 'accounts' => DB::table('users')->where('is_ai', true)->whereNull('suspended_at')->count(),
+                // Of those, the ones created for this network alone.
+                'own_accounts' => DB::table('users')->where('is_ai', true)->where('network_id', $id)->whereNull('suspended_at')->count(),
                 'shared_posts_24h' => DB::table('posts')->where('is_ai', true)->whereNull('network_id')->whereNull('deleted_at')->where('created_at', '>=', now()->subDay())->count(),
                 'own_key_allowed' => (bool) $network->allow_own_ai_keys,
                 'own_key_active' => (bool) $network->usesOwnAiKey(),
@@ -183,6 +186,7 @@ class ManageController extends Controller
         $like = '%'.addcslashes($search, '%_\\').'%';
 
         $members = User::query()
+            ->people()
             ->where('network_id', $this->current->id())
             ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q
                 ->where('name', 'ilike', $like)->orWhere('username', 'ilike', $like)->orWhere('email', 'ilike', $like)))
@@ -198,7 +202,7 @@ class ManageController extends Controller
     public function updateMember(Request $request, int $id): JsonResponse
     {
         // Members of this network only: never a shared AI account.
-        $member = User::query()->where('network_id', $this->current->id())->findOrFail($id);
+        $member = User::query()->people()->where('network_id', $this->current->id())->findOrFail($id);
 
         $data = $request->validate([
             'role' => ['sometimes', Rule::in(['user', 'operator', 'network_admin'])],

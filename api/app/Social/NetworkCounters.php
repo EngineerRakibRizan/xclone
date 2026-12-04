@@ -65,6 +65,13 @@ class NetworkCounters
 
     public function bumpFollowers(User $target, User $follower, int $delta): void
     {
+        // The per-network rows hold people only. A network's own AI account
+        // following a shared account is left out, so it can never be shown
+        // as a person and never shows up in another network's numbers.
+        if ($target->network_id === null && $follower->network_id !== null && $follower->is_ai) {
+            return;
+        }
+
         // A person following a shared AI account: counted for their network only.
         if ($target->network_id === null && $follower->network_id !== null) {
             DB::statement(

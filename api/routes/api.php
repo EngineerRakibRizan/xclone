@@ -92,6 +92,10 @@ Route::prefix('admin/v1')->group(function () {
         Route::patch('networks/{id}', [Admin\NetworkController::class, 'update'])->whereNumber('id');
         Route::post('networks/{id}/suspend', [Admin\NetworkController::class, 'suspend'])->whereNumber('id');
         Route::post('networks/{id}/reactivate', [Admin\NetworkController::class, 'reactivate'])->whereNumber('id');
+        Route::get('networks/{id}/ai-accounts', [Admin\NetworkController::class, 'aiAccounts'])->whereNumber('id');
+        Route::post('networks/{id}/ai-accounts', [Admin\NetworkController::class, 'createAiAccounts'])->whereNumber('id');
+        Route::patch('networks/{id}/ai-accounts/{account}', [Admin\NetworkController::class, 'pauseAiAccount'])->whereNumber(['id', 'account']);
+        Route::delete('networks/{id}/ai-accounts/{account}', [Admin\NetworkController::class, 'deleteAiAccount'])->whereNumber(['id', 'account']);
         Route::post('networks/{id}/administrators', [Admin\NetworkController::class, 'addAdministrator'])->whereNumber('id');
         Route::post('networks/{id}/images/{kind}', [Admin\NetworkController::class, 'storeImage'])->whereNumber('id')->whereIn('kind', NetworkEditor::IMAGE_KINDS);
         Route::delete('networks/{id}/images/{kind}', [Admin\NetworkController::class, 'removeImage'])->whereNumber('id')->whereIn('kind', NetworkEditor::IMAGE_KINDS);

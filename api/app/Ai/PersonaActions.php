@@ -60,10 +60,6 @@ class PersonaActions
 
     public function post(User $persona): AiAction
     {
-        if (! $this->governor->hasBudget()) {
-            return $this->log($persona, 'post', AiAction::SKIPPED, 'budget');
-        }
-
         $interests = $persona->interests()->pluck('slug')->all();
         $event = $this->eventFor($persona, $interests);
         $interest = $event?->interest_slug ?? $persona->ai_profile['primary_interest'] ?? ($interests[0] ?? 'business-economics');
@@ -161,6 +157,8 @@ class PersonaActions
     {
         $target = User::query()
             ->active()
+            // A network's own AI account follows accounts of its network only.
+            ->when($persona->network_id, fn ($q) => $q->where('users.network_id', $persona->network_id))
             ->where('users.id', '!=', $persona->id)
             ->whereIn('users.id', $this->sharedInterestUserIds($persona))
             ->whereNotIn('users.id', DB::table('follows')->select('followed_id')->where('follower_id', $persona->id))
@@ -179,9 +177,10 @@ class PersonaActions
     /** Generate, check, publish; log whichever way it ends. */
     private function write(User $persona, string $type, GenerationRequest $request): AiAction
     {
-        // A reply inside a network may be written with that network's own
-        // key; everything else uses the platform's and its budget.
-        [$generator, $ownKey] = $this->generators->for($request->replyTo?->network_id);
+        // Text that only one network will see (anything its own AI accounts
+        // write, and replies inside it) may be written with that network's
+        // own key; everything else uses the platform's and its budget.
+        [$generator, $ownKey] = $this->generators->for($persona->network_id ?? $request->replyTo?->network_id);
 
         if (! $ownKey && ! $this->governor->hasBudget()) {
             return $this->log($persona, $type, AiAction::SKIPPED, 'budget', event: $request->event, target: $request->replyTo);
@@ -283,7 +282,7 @@ class PersonaActions
             'target_post_id' => $target?->id,
             'post_id' => $post?->id,
             // Which network the action happened in, if it was inside one.
-            'network_id' => $post?->network_id ?? $target?->network_id,
+            'network_id' => $post?->network_id ?? $target?->network_id ?? $persona->network_id,
         ], $usage));
     }
 }

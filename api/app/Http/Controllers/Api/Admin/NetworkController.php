@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Interest;
 use App\Models\Network;
 use App\Models\User;
 use App\Networks\NetworkEditor;
+use App\Networks\NetworkPersonas;
 use App\Networks\NetworkProvisioner;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -30,7 +32,7 @@ class NetworkController extends Controller
             ->paginate(50);
 
         $ids = $networks->pluck('id');
-        $people = DB::table('users')->whereIn('network_id', $ids)->groupBy('network_id')
+        $people = DB::table('users')->where('is_ai', false)->whereIn('network_id', $ids)->groupBy('network_id')
             ->selectRaw('network_id, count(*) as total')->pluck('total', 'network_id');
         $posts = DB::table('posts')->whereIn('network_id', $ids)->whereNull('deleted_at')->groupBy('network_id')
             ->selectRaw('network_id, count(*) as total')->pluck('total', 'network_id');
@@ -161,6 +163,94 @@ class NetworkController extends Controller
         return response()->json(['data' => $this->detail($network->fresh())], 201);
     }
 
+    /** The network's own AI accounts, newest first, and the topics they can be given. */
+    public function aiAccounts(Request $request, NetworkPersonas $personas, int $id): JsonResponse
+    {
+        $network = Network::query()->findOrFail($id);
+        $accounts = $personas->query($network)->with('interests:id,name,slug')->orderByDesc('id')->paginate(25);
+
+        return response()->json([
+            'data' => $accounts->getCollection()->map(fn (User $account) => $this->aiAccount($account)),
+            'meta' => ['total' => $accounts->total(), 'page' => $accounts->currentPage(), 'last_page' => $accounts->lastPage()],
+            'topics' => Interest::query()->orderBy('position')->get(['slug', 'name']),
+            'limits' => ['at_once' => NetworkPersonas::MAX_AT_ONCE, 'per_network' => NetworkPersonas::MAX_PER_NETWORK],
+        ]);
+    }
+
+    /**
+     * Creates AI accounts that only this network will see: one per name
+     * given, plus a number with generated names. They are AI accounts in
+     * every respect, label included, and are never counted as members.
+     */
+    public function createAiAccounts(Request $request, NetworkPersonas $personas, int $id): JsonResponse
+    {
+        $network = Network::query()->findOrFail($id);
+
+        // Blank lines in the pasted list are not names.
+        $request->merge(['names' => array_values(array_filter((array) $request->input('names', []), fn ($name) => $name !== null && (! is_string($name) || trim($name) !== '')))]);
+
+        $data = $request->validate([
+            'names' => ['nullable', 'array', 'max:'.NetworkPersonas::MAX_AT_ONCE],
+            'names.*' => ['string', 'min:2', 'max:50', 'not_regex:~[<>@#/\\\\]|https?:~i'],
+            'count' => ['nullable', 'integer', 'min:0', 'max:'.NetworkPersonas::MAX_AT_ONCE],
+            'topics' => ['nullable', 'array'],
+            'topics.*' => ['string', Rule::exists('interests', 'slug')],
+        ], [
+            'names.*.min' => 'Each name needs at least 2 characters.',
+            'names.*.max' => 'Each name can have at most 50 characters.',
+            'names.*.not_regex' => 'Names cannot contain links or the characters < > @ # / and backslash.',
+        ]);
+
+        try {
+            $result = $personas->create($network, $data['names'] ?? [], (int) ($data['count'] ?? 0), $data['topics'] ?? []);
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['names' => $e->getMessage()]);
+        }
+
+        return response()->json(['data' => [
+            'created' => $result['created']->count(),
+            'skipped' => $result['skipped'],
+            'total' => $personas->query($network)->count(),
+        ]], 201);
+    }
+
+    /** Pause stops an account acting; its posts stay. */
+    public function pauseAiAccount(Request $request, NetworkPersonas $personas, int $id, int $account): JsonResponse
+    {
+        $network = Network::query()->findOrFail($id);
+        $paused = $request->validate(['paused' => ['required', 'boolean']])['paused'];
+
+        $found = $personas->query($network)->findOrFail($account);
+        $found->forceFill(['ai_paused' => $paused])->save();
+
+        return response()->json(['data' => $this->aiAccount($found->load('interests:id,name,slug'))]);
+    }
+
+    public function deleteAiAccount(NetworkPersonas $personas, int $id, int $account): JsonResponse
+    {
+        $network = Network::query()->findOrFail($id);
+        $personas->delete($network, $personas->query($network)->findOrFail($account));
+
+        return response()->json(['data' => ['total' => $personas->query($network)->count()]]);
+    }
+
+    /** @return array<string, mixed> */
+    private function aiAccount(User $account): array
+    {
+        return [
+            'id' => $account->id,
+            'name' => $account->name,
+            'username' => $account->username,
+            'avatar_url' => $account->avatarUrl(),
+            'topics' => $account->interests->pluck('name')->all(),
+            'tone' => $account->ai_profile['tone'] ?? null,
+            'actions_per_day' => (int) ($account->ai_profile['actions_per_day'] ?? 0),
+            'posts_count' => (int) $account->posts_count,
+            'paused' => (bool) $account->ai_paused,
+            'created_at' => $account->created_at?->toIso8601String(),
+        ];
+    }
+
     /** @return array<string, mixed> */
     private function summary(Network $network): array
     {
@@ -193,7 +283,8 @@ class NetworkController extends Controller
             'terms_text' => $network->terms_text,
             'privacy_text' => $network->privacy_text,
             'integrations' => NetworkEditor::integrations($network),
-            'people_count' => User::query()->where('network_id', $network->id)->count(),
+            'people_count' => User::query()->people()->where('network_id', $network->id)->count(),
+            'own_ai_accounts_count' => User::query()->where('is_ai', true)->where('network_id', $network->id)->count(),
             'posts_count' => DB::table('posts')->where('network_id', $network->id)->whereNull('deleted_at')->where('is_ai', false)->count(),
             'ai_replies_30d' => DB::table('posts')->where('network_id', $network->id)->where('is_ai', true)->where('created_at', '>=', $since)->count(),
             // What AI activity inside this network cost: on the platform's

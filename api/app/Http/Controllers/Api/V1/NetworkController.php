@@ -21,7 +21,7 @@ class NetworkController extends Controller
 
         return response()->json(['data' => [
             ...NetworkEditor::content($network),
-            'people_count' => User::query()->where('network_id', $network->id)->whereNull('suspended_at')->count(),
+            'people_count' => User::query()->people()->where('network_id', $network->id)->whereNull('suspended_at')->count(),
             'ai_accounts_count' => User::query()->where('is_ai', true)->whereNull('suspended_at')->count(),
             'has_custom_terms' => (bool) $network->terms_text,
             'has_custom_privacy' => (bool) $network->privacy_text,

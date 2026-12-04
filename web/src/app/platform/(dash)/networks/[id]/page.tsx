@@ -4,9 +4,10 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { adminApi } from "@/lib/admin-api";
 import { count } from "@/lib/format";
-import type { AdminNetwork } from "@/lib/types";
+import type { AdminNetwork, NetworkAiAccounts } from "@/lib/types";
 import { money, Stat } from "@/components/admin/kit";
 import { NetworkEditor } from "@/components/admin/network-editor";
+import { AiAccounts } from "./ai-accounts";
 import { NetworkControls } from "./network-controls";
 
 export const metadata: Metadata = { title: "Network" };
@@ -26,7 +27,10 @@ export default function NetworkPage({ params }: PageProps<"/platform/networks/[i
 
 async function Detail({ params }: { params: PageProps<"/platform/networks/[id]">["params"] }) {
   const { id } = await params;
-  const { data: network } = await adminApi<{ data: AdminNetwork }>(`/networks/${encodeURIComponent(id)}`);
+  const [{ data: network }, aiAccounts] = await Promise.all([
+    adminApi<{ data: AdminNetwork }>(`/networks/${encodeURIComponent(id)}`),
+    adminApi<NetworkAiAccounts>(`/networks/${encodeURIComponent(id)}/ai-accounts`),
+  ]);
 
   return (
     <div className="space-y-5">
@@ -35,13 +39,15 @@ async function Detail({ params }: { params: PageProps<"/platform/networks/[id]">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="People" value={count(network.people_count)} note="Members of this network only" />
         <Stat label="Posts by people" value={count(network.posts_count)} />
-        <Stat label="AI replies, 30 days" value={count(network.ai_replies_30d)} note="Replies made to this network's members" />
+        <Stat label="AI posts here, 30 days" value={count(network.ai_replies_30d)} note="By AI accounts, seen only in this network" />
         <Stat
           label="AI cost, 30 days"
           value={money(network.ai_cost_30d_platform)}
           note={network.ai_cost_30d_own > 0 ? `Plus ${money(network.ai_cost_30d_own)} on its own key` : "On the platform's keys"}
         />
       </div>
+
+      <AiAccounts networkId={network.id} networkName={network.name} initial={aiAccounts} />
 
       <NetworkEditor
         scope={{ mode: "platform", id: network.id }}

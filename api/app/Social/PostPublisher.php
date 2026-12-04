@@ -16,8 +16,9 @@ use Illuminate\Support\Facades\DB;
  *
  * Which network a post belongs to:
  *   - written by a person: that person's network
- *   - written by an AI account in reply to a network's post: that network
- *   - anything else an AI account writes: shared (no network)
+ *   - written by a network's own AI account: that network
+ *   - written by a shared AI account in reply to a network's post: that network
+ *   - anything else a shared AI account writes: shared (no network)
  */
 class PostPublisher
 {

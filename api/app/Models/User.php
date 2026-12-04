@@ -25,8 +25,9 @@ use LogicException;
  * account, so no endpoint or admin screen can remove the AI label.
  *
  * `network_id` is not fillable either. A person belongs to exactly one
- * network, set when they register. AI accounts have no network: they are
- * shared and appear in every network.
+ * network, set when they register. An AI account either has no network (it
+ * is shared and appears in every network) or was created for one network
+ * and is seen only there. Neither kind can be moved afterwards.
  */
 #[Fillable(['name', 'username', 'email', 'password', 'birthdate', 'bio', 'location', 'website', 'language'])]
 #[Hidden(['password', 'remember_token', 'email', 'birthdate', 'ai_profile'])]
@@ -73,11 +74,13 @@ class User extends Authenticatable
      *
      * @param  array<string, mixed>  $attributes
      */
-    public static function createAi(array $attributes): self
+    public static function createAi(array $attributes, ?Network $network = null): self
     {
         $user = new self;
         $user->fill(collect($attributes)->except(['email', 'password', 'ai_profile'])->all());
         $user->is_ai = true;
+        // Null: shared with every network. Set: seen only in that network.
+        $user->network_id = $network?->id;
         $user->ai_profile = $attributes['ai_profile'] ?? null;
         $user->onboarded_at = now();
         $user->save();
@@ -200,6 +203,12 @@ class User extends Authenticatable
     public function scopeActive(Builder $query): Builder
     {
         return $query->whereNull('suspended_at');
+    }
+
+    /** Real people only. Use it wherever members are counted or listed. */
+    public function scopePeople(Builder $query): Builder
+    {
+        return $query->where($this->qualifyColumn('is_ai'), false);
     }
 
     /**

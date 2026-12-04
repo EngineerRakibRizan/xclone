@@ -31,15 +31,16 @@ class Post extends Model
     {
         static::addGlobalScope(new NetworkScope);
 
-        // A post always carries its author's AI label and, for a person, the
-        // author's network. Callers cannot set either.
+        // A post always carries its author's AI label and, when the author
+        // belongs to a network (a person, or that network's own AI account),
+        // the author's network. Callers cannot set either.
         static::creating(function (Post $post) {
             $author = User::query()->withoutGlobalScope(NetworkScope::class)
                 ->whereKey($post->user_id)->first(['id', 'is_ai', 'network_id']);
 
             $post->is_ai = (bool) $author?->is_ai;
 
-            if ($author && ! $author->is_ai) {
+            if ($author && (! $author->is_ai || $author->network_id !== null)) {
                 $post->network_id = $author->network_id;
             }
         });

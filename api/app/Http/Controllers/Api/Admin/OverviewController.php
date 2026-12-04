@@ -28,7 +28,7 @@ class OverviewController extends Controller
         $aiWritten = Daily::counts(DB::table('posts')->where('is_ai', true)->whereNull('deleted_at'));
 
         // The busiest networks, by members.
-        $people = DB::table('users')->whereNotNull('network_id')->groupBy('network_id')
+        $people = DB::table('users')->where('is_ai', false)->whereNotNull('network_id')->groupBy('network_id')
             ->selectRaw('network_id, count(*) as total, count(*) filter (where created_at >= ?) as recent', [now()->subDays(7)])
             ->orderByDesc('total')->limit(6)->get()->keyBy('network_id');
         $top = Network::query()->whereIn('id', $people->keys())->get()->sortByDesc(fn (Network $n) => $people[$n->id]->total)->values();

@@ -3,7 +3,9 @@
 namespace App\Jobs;
 
 use App\Ai\PersonaActions;
+use App\Models\Network;
 use App\Models\User;
+use App\Tenancy\CurrentNetwork;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
@@ -34,6 +36,16 @@ class RunPersonaAction implements ShouldQueue
             return;
         }
 
-        $actions->run($persona, $this->type);
+        $network = $persona->network_id ? Network::query()->find($persona->network_id) : null;
+
+        // A suspended network's own AI accounts stay silent with it.
+        if ($persona->network_id && (! $network || $network->status !== Network::ACTIVE)) {
+            return;
+        }
+
+        // A network's own AI account acts with that network's view of the
+        // data: it sees shared accounts and its own network, nothing else.
+        // A shared account works across all networks (no scope).
+        app(CurrentNetwork::class)->run($network, fn () => $actions->run($persona, $this->type));
     }
 }

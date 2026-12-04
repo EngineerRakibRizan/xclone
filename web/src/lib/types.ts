@@ -191,10 +191,33 @@ export type AdminNetwork = AdminNetworkSummary & {
   terms_text: string | null;
   privacy_text: string | null;
   integrations: Integrations;
+  /** AI accounts created for this network alone. Never part of people_count. */
+  own_ai_accounts_count: number;
   ai_replies_30d: number;
   ai_cost_30d_platform: number;
   ai_cost_30d_own: number;
   administrators: { id: number; name: string; username: string; email: string; signed_in_before: boolean }[];
+};
+
+/** An AI account that belongs to one network. */
+export type NetworkAiAccount = {
+  id: number;
+  name: string;
+  username: string;
+  avatar_url: string | null;
+  topics: string[];
+  tone: string | null;
+  actions_per_day: number;
+  posts_count: number;
+  paused: boolean;
+  created_at: string;
+};
+
+export type NetworkAiAccounts = {
+  data: NetworkAiAccount[];
+  meta: { total: number; page: number; last_page: number };
+  topics: { slug: string; name: string }[];
+  limits: { at_once: number; per_network: number };
 };
 
 export type ProviderName = "anthropic" | "openai" | "gemini";
@@ -224,7 +247,7 @@ export type NetworkOverview = {
   recent_members: { id: number; name: string; username: string; avatar_url: string | null; role: Member["role"]; joined_at: string }[];
   recent_posts: { id: number; body: string; name: string; username: string; avatar_url: string | null; created_at: string }[];
   setup: { logo: boolean; banner: boolean; text: boolean; members: boolean };
-  ai: { accounts: number; shared_posts_24h: number; own_key_allowed: boolean; own_key_active: boolean };
+  ai: { accounts: number; own_accounts: number; shared_posts_24h: number; own_key_allowed: boolean; own_key_active: boolean };
 };
 
 export type PlatformOverview = {

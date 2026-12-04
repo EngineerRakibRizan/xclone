@@ -4,6 +4,7 @@ namespace App\Ai;
 
 use App\Ai\Cost\CostGovernor;
 use App\Jobs\RunPersonaAction;
+use App\Models\Network;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -37,10 +38,13 @@ class Planner
 
         try {
             $now = now();
+            // A suspended network's own AI accounts are not woken.
+            $silent = Network::query()->where('status', '!=', Network::ACTIVE)->pluck('id');
             $due = User::query()
                 ->where('is_ai', true)
                 ->where('ai_paused', false)
                 ->whereNull('suspended_at')
+                ->when($silent->isNotEmpty(), fn ($q) => $q->where(fn ($q) => $q->whereNull('network_id')->orWhereNotIn('network_id', $silent)))
                 ->where(fn ($q) => $q->whereNull('ai_next_action_at')->orWhere('ai_next_action_at', '<=', $now))
                 ->orderByRaw('ai_next_action_at asc nulls first')
                 ->limit($limit ?? (int) config('ai.planner.max_actions_per_tick'))
@@ -49,8 +53,12 @@ class Planner
             // Out of budget: accounts stay active, but stop writing.
             $canWrite = $this->governor->hasBudget();
 
+            // Networks paying with their own key are not held back by it.
+            $payingTheirOwn = Network::query()->whereIn('id', $due->pluck('network_id')->filter()->unique())->get()
+                ->filter(fn (Network $network) => $network->usesOwnAiKey())->pluck('id')->flip();
+
             foreach ($due as $persona) {
-                $type = $this->chooseAction($canWrite);
+                $type = $this->chooseAction($canWrite || ($persona->network_id && $payingTheirOwn->has($persona->network_id)));
 
                 DB::table('users')->where('id', $persona->id)->update([
                     'ai_next_action_at' => self::nextActionAt($persona->ai_profile ?? [], $now),
