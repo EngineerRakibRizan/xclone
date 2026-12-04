@@ -1,5 +1,6 @@
 <?php
 
+use App\Platform\Settings;
 use Illuminate\Support\Facades\Schedule;
 
 /*
@@ -8,7 +9,8 @@ use Illuminate\Support\Facades\Schedule;
 | for the "ai" queue (`php artisan queue:work --queue=ai,default`).
 */
 
-$engineOn = fn () => (bool) config('ai.enabled');
+// The dashboard's switch, or the server's setting until that is used.
+$engineOn = fn () => app(Settings::class)->engineEnabled();
 
 // Fetch prices and headlines, and record events worth talking about.
 Schedule::command('ai:ingest')->everyFiveMinutes()->withoutOverlapping()->when($engineOn);

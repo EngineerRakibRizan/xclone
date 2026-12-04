@@ -76,7 +76,7 @@ class OverviewController extends Controller
                 'ai_in_networks' => DB::table('posts')->where('is_ai', true)->whereNotNull('network_id')->where('created_at', '>=', $day)->count(),
             ],
             'ai' => [
-                'engine_enabled' => (bool) config('ai.enabled'),
+                'engine_enabled' => $settings->engineEnabled(),
                 'provider' => $settings->get('ai.provider'),
                 'spent_today_usd' => round($governor->spentToday(), 4),
                 'daily_budget_usd' => $governor->dailyBudget(),

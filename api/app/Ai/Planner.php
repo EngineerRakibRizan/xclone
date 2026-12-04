@@ -6,6 +6,7 @@ use App\Ai\Cost\CostGovernor;
 use App\Jobs\RunPersonaAction;
 use App\Models\Network;
 use App\Models\User;
+use App\Platform\Settings;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +25,7 @@ class Planner
      */
     public function tick(?int $limit = null, bool $sync = false): array
     {
-        $summary = ['enabled' => (bool) config('ai.enabled'), 'woken' => 0, 'actions' => []];
+        $summary = ['enabled' => app(Settings::class)->engineEnabled(), 'woken' => 0, 'actions' => []];
 
         if (! $summary['enabled']) {
             return $summary;

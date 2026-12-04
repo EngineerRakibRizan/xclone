@@ -52,7 +52,11 @@ class Prompts
             $lines[] = 'This is a politics or world-news topic. Stay strictly neutral: do not take a side, and do not praise or criticise any party, politician, government, country or policy. Do not say how anyone should vote or what ought to happen. Note that the story exists and point readers to the reporting; nothing more.';
         }
 
-        if ($request->replyTo) {
+        if ($request->message !== null) {
+            $lines[] = '';
+            $lines[] = 'Draft a private reply (one to three sentences, no hashtags) to this direct message. A member of staff will read and may edit it before it is sent. Be helpful and polite; if the message asks for something you cannot know (an account, an order, a price, personal advice), say that a team member will follow up rather than inventing an answer.';
+            $lines[] = '<post>'.self::clean($request->message).'</post>';
+        } elseif ($request->replyTo) {
             $lines[] = '';
             $lines[] = 'Write a short reply (one or two sentences, no hashtags) to this post:';
             $lines[] = '<post>'.self::clean((string) $request->replyTo->body).'</post>';
@@ -60,6 +64,9 @@ class Prompts
             $lines[] = '';
             $lines[] = 'Write a post reacting to this verified event:';
             $lines[] = self::describe($request->event);
+        } elseif ($request->trend !== null) {
+            $lines[] = '';
+            $lines[] = 'People here are posting with the hashtag #'.$request->trend.'. Write a short post that joins that conversation from the angle of your topic area, and end it with #'.$request->trend.'. You know nothing about why it is popular: do not guess at events, names or facts behind it.';
         } else {
             $lines[] = '';
             $lines[] = 'Write a general observation or opinion about the topic area. It should make sense on any day, without referring to current events.';

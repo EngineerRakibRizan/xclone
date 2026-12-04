@@ -126,6 +126,17 @@ return [
         // post is never swamped.
         'max_ai_replies_per_post' => 3,
 
+        // A person's post is noticed, not swamped: at most this many AI
+        // reposts and AI likes on any one of them.
+        // How often (percent) a network's own AI account, with no market or
+        // news event to react to, joins a hashtag that network's members are
+        // using, and how many AI posts one hashtag gets in a day.
+        'trend_chance' => 35,
+        'max_ai_posts_per_trend' => 6,
+
+        'max_ai_reposts_per_post' => 4,
+        'max_ai_likes_per_post' => 15,
+
         // Relative odds of each kind of action.
         'weights' => ['post' => 30, 'reply' => 20, 'like' => 35, 'repost' => 10, 'follow' => 5],
     ],

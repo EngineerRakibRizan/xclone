@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Ai\PersonaActions;
 use App\Models\Network;
 use App\Models\User;
+use App\Platform\Settings;
 use App\Tenancy\CurrentNetwork;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -32,7 +33,7 @@ class RunPersonaAction implements ShouldQueue
 
         // The account may have been paused, suspended or deleted since the
         // planner queued this.
-        if (! $persona || ! $persona->is_ai || $persona->ai_paused || $persona->isSuspended() || ! config('ai.enabled')) {
+        if (! $persona || ! $persona->is_ai || $persona->ai_paused || $persona->isSuspended() || ! app(Settings::class)->engineEnabled()) {
             return;
         }
 

@@ -19,6 +19,10 @@ final readonly class GenerationRequest
         public ?Event $event = null,
         /** Post being replied to, if this is a reply. */
         public ?Post $replyTo = null,
+        /** A private message to draft an answer to, for an operator to review. */
+        public ?string $message = null,
+        /** A hashtag people are using right now, to join in on. Without the #. */
+        public ?string $trend = null,
     ) {}
 
     /** A harmless request used to prove that a provider key and model work. */

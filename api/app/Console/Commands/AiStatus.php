@@ -6,6 +6,7 @@ use App\Ai\Cost\CostGovernor;
 use App\Models\AiAction;
 use App\Models\Event;
 use App\Models\User;
+use App\Platform\Settings;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -16,7 +17,7 @@ class AiStatus extends Command
 {
     public function handle(CostGovernor $governor): int
     {
-        $this->line('Engine: '.(config('ai.enabled') ? 'on' : 'off'));
+        $this->line('Engine: '.(app(Settings::class)->engineEnabled() ? 'on' : 'off'));
         $this->line('Drivers: text='.config('ai.text.driver').', market='.config('ai.market.driver').', news='.config('ai.news.driver'));
         $this->line(sprintf('Spend today: $%.4f of $%.2f', $governor->spentToday(), $governor->dailyBudget()));
 

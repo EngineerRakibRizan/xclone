@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureNetworkAdmin;
+use App\Http\Middleware\EnsureOperator;
 use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\SetNetwork;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
@@ -22,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'active' => EnsureAccountIsActive::class,
             'network' => SetNetwork::class,
             'network.admin' => EnsureNetworkAdmin::class,
+            'network.operator' => EnsureOperator::class,
             'platform.admin' => EnsurePlatformAdmin::class,
         ]);
 

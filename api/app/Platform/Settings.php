@@ -22,6 +22,11 @@ class Settings
 
     /** Setting key => the config value used when nothing is saved. */
     private const DEFAULTS = [
+        'ai.enabled' => 'ai.enabled',
+        'ai.market.driver' => 'ai.market.driver',
+        'ai.market.twelvedata_key' => 'ai.market.twelvedata.key',
+        'ai.news.driver' => 'ai.news.driver',
+        'ai.news.newsdata_key' => 'ai.news.newsdata.key',
         'ai.provider' => 'ai.text.driver',
         'ai.daily_budget_usd' => 'ai.budget.daily_usd',
         'ai.anthropic.key' => 'ai.text.anthropic.key',
@@ -37,7 +42,12 @@ class Settings
         'mail.from_name' => 'mail.from.name',
     ];
 
-    private const SECRETS = ['ai.anthropic.key', 'ai.openai.key', 'ai.gemini.key', 'mail.resend_key'];
+    private const SECRETS = ['ai.anthropic.key', 'ai.openai.key', 'ai.gemini.key', 'mail.resend_key', 'ai.market.twelvedata_key', 'ai.news.newsdata_key'];
+
+    /** What the dashboard may choose. The price simulator is for development and is never offered. */
+    public const MARKET_DRIVERS = ['none', 'twelvedata'];
+
+    public const NEWS_DRIVERS = ['none', 'newsdata'];
 
     /** @var array<string, ?string>|null */
     private ?array $saved = null;
@@ -72,6 +82,12 @@ class Settings
         }
 
         $this->saved = null;
+    }
+
+    /** Whether AI accounts act at all: the dashboard's switch, or the server's setting until it is used. */
+    public function engineEnabled(): bool
+    {
+        return filter_var($this->get('ai.enabled'), FILTER_VALIDATE_BOOLEAN);
     }
 
     public function has(string $key): bool

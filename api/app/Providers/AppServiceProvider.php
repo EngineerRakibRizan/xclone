@@ -34,17 +34,19 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(Settings::class);
         $this->app->bind(TextGenerator::class, fn ($app) => $app->make(TextGenerators::class)->buildPlatform());
 
-        $this->app->singleton(MarketDataProvider::class, fn () => match (config('ai.market.driver')) {
-            'twelvedata' => new TwelveDataMarketData(config('ai.market.twelvedata.key')),
+        // Bound, not singletons, for the same reason: the feeds and their
+        // keys can be changed from the dashboard while workers are running.
+        $this->app->bind(MarketDataProvider::class, fn ($app) => match ($app->make(Settings::class)->get('ai.market.driver')) {
+            'twelvedata' => new TwelveDataMarketData($app->make(Settings::class)->get('ai.market.twelvedata_key')),
             'simulated' => new SimulatedMarketData,
             'none' => new NullMarketData,
-            default => throw new InvalidArgumentException('Unknown AI_MARKET_DRIVER ['.config('ai.market.driver').'].'),
+            default => throw new InvalidArgumentException('Unknown market data driver.'),
         });
 
-        $this->app->singleton(NewsProvider::class, fn () => match (config('ai.news.driver')) {
-            'newsdata' => new NewsDataNews(config('ai.news.newsdata.key'), config('ai.news.newsdata.language')),
+        $this->app->bind(NewsProvider::class, fn ($app) => match ($app->make(Settings::class)->get('ai.news.driver')) {
+            'newsdata' => new NewsDataNews($app->make(Settings::class)->get('ai.news.newsdata_key'), config('ai.news.newsdata.language')),
             'none' => new NullNews,
-            default => throw new InvalidArgumentException('Unknown AI_NEWS_DRIVER ['.config('ai.news.driver').'].'),
+            default => throw new InvalidArgumentException('Unknown news driver.'),
         });
     }
 
@@ -64,6 +66,15 @@ class AppServiceProvider extends ServiceProvider
         ));
 
         RateLimiter::for('posting', fn (Request $request) => Limit::perMinute(30)->by(
+            $request->user()?->id ?: $request->ip()
+        ));
+
+        RateLimiter::for('messaging', fn (Request $request) => Limit::perMinute(40)->by(
+            $request->user()?->id ?: $request->ip()
+        ));
+
+        // Each suggestion is a paid call to the AI provider.
+        RateLimiter::for('suggestions', fn (Request $request) => Limit::perMinute(15)->by(
             $request->user()?->id ?: $request->ip()
         ));
     }

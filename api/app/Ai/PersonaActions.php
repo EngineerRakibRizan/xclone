@@ -69,7 +69,48 @@ class PersonaActions
             return $this->log($persona, 'post', AiAction::SKIPPED, 'no_news');
         }
 
-        return $this->write($persona, 'post', new GenerationRequest($persona, $interest, $event));
+        // Nothing verified to react to: now and then, join a hashtag that
+        // people in the account's own network are using.
+        $trend = ! $event && $interest !== Interest::POLITICS && random_int(1, 100) <= (int) config('ai.planner.trend_chance')
+            ? $this->trendFor($persona)
+            : null;
+
+        return $this->write($persona, 'post', new GenerationRequest($persona, $interest, $event, trend: $trend));
+    }
+
+    /**
+     * A hashtag members of the account's network have used in the last day.
+     *
+     * Only a network's own AI accounts do this. A shared account's posts are
+     * seen by every network, so it must not carry one network's private
+     * talking points into the others. Hashtags that look political are left
+     * alone, and so is one that AI accounts have already picked up enough.
+     */
+    private function trendFor(User $persona): ?string
+    {
+        if ($persona->network_id === null) {
+            return null;
+        }
+
+        $people = 'sum(case when posts.is_ai then 0 else 1 end)';
+        $ai = 'sum(case when posts.is_ai then 1 else 0 end)';
+
+        $tags = DB::table('hashtag_post')
+            ->join('hashtags', 'hashtags.id', '=', 'hashtag_post.hashtag_id')
+            ->join('posts', 'posts.id', '=', 'hashtag_post.post_id')
+            ->whereNull('posts.deleted_at')
+            ->where('posts.network_id', $persona->network_id)
+            ->where('posts.created_at', '>=', now()->subDay())
+            ->groupBy('hashtags.tag')
+            ->havingRaw("{$people} >= 1")
+            ->havingRaw("{$ai} < ?", [(int) config('ai.planner.max_ai_posts_per_trend')])
+            ->orderByRaw("{$people} desc")
+            ->limit(8)
+            ->pluck('hashtags.tag')
+            ->reject(fn (string $tag) => (bool) preg_match('/vote|elect|politic|president|minister|parliament|senat|congress|referendum|campaign|protest|party|regime|war$|^war/i', $tag))
+            ->values();
+
+        return $tags->isEmpty() ? null : $tags->random();
     }
 
     public function reply(User $persona): AiAction
@@ -79,7 +120,9 @@ class PersonaActions
             return $this->log($persona, 'reply', AiAction::SKIPPED, 'politics_no_reply');
         }
 
-        $target = $this->candidates($persona, hours: 6)
+        $target = $this->candidates($persona, hours: 24)
+            // A person's post can be answered for a day; AI posts only while fresh.
+            ->where(fn ($q) => $q->where('posts.is_ai', false)->orWhere('posts.created_at', '>=', now()->subHours(6)))
             // No AI replies under politics stories, or to politics accounts.
             ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('events')
                 ->whereColumn('events.id', 'posts.event_id')->where('events.interest_slug', Interest::POLITICS))
@@ -120,11 +163,21 @@ class PersonaActions
 
     public function like(User $persona): AiAction
     {
-        $target = $this->candidates($persona, hours: 24)
+        $fresh = fn (int $hours) => $this->candidates($persona, $hours)
             ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('likes')
-                ->whereColumn('likes.post_id', 'posts.id')->where('likes.user_id', $persona->id))
+                ->whereColumn('likes.post_id', 'posts.id')->where('likes.user_id', $persona->id));
+
+        // People's posts first, so members are noticed even when AI posts
+        // far outnumber theirs. The cap keeps one post from being swamped.
+        $target = $fresh(48)
+            ->where('posts.is_ai', false)
+            ->whereRaw(
+                '(select count(*) from likes join users as liker on liker.id = likes.user_id where likes.post_id = posts.id and liker.is_ai) < ?',
+                [(int) config('ai.planner.max_ai_likes_per_post')]
+            )
             ->inRandomOrder()
-            ->first();
+            ->first()
+            ?? $fresh(24)->inRandomOrder()->first();
 
         if (! $target) {
             return $this->log($persona, 'like', AiAction::SKIPPED, 'nothing_to_do');
@@ -137,12 +190,28 @@ class PersonaActions
 
     public function repost(User $persona): AiAction
     {
-        $target = $this->candidates($persona, hours: 12)
+        $fresh = fn (int $hours) => $this->candidates($persona, $hours)
             ->whereNull('posts.reply_to_id')
             ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('posts as mine')
-                ->whereColumn('mine.repost_of_id', 'posts.id')->where('mine.user_id', $persona->id))
+                ->whereColumn('mine.repost_of_id', 'posts.id')->where('mine.user_id', $persona->id));
+
+        // People's posts first. Picking at random among everything meant a
+        // member's post was almost never chosen, AI posts being so many more.
+        $target = $fresh(48)
+            ->where('posts.is_ai', false)
+            ->whereRaw(
+                '(select count(*) from posts as ai_reposts where ai_reposts.repost_of_id = posts.id and ai_reposts.is_ai and ai_reposts.deleted_at is null) < ?',
+                [(int) config('ai.planner.max_ai_reposts_per_post')]
+            )
             ->inRandomOrder()
             ->first();
+
+        // Someone in distress should not have their post passed around by software.
+        if ($target && $this->gate->isSensitiveContext((string) $target->body)) {
+            $target = null;
+        }
+
+        $target ??= $fresh(12)->where('posts.is_ai', true)->inRandomOrder()->first();
 
         if (! $target) {
             return $this->log($persona, 'repost', AiAction::SKIPPED, 'nothing_to_do');
@@ -160,7 +229,9 @@ class PersonaActions
             // A network's own AI account follows accounts of its network only.
             ->when($persona->network_id, fn ($q) => $q->where('users.network_id', $persona->network_id))
             ->where('users.id', '!=', $persona->id)
-            ->whereIn('users.id', $this->sharedInterestUserIds($persona))
+            ->where(fn ($q) => $q->whereIn('users.id', $this->sharedInterestUserIds($persona))
+                ->orWhere(fn ($q) => $q->where('users.is_ai', false)->whereNotExists(fn ($q) => $q->selectRaw('1')
+                    ->from('interest_user')->whereColumn('interest_user.user_id', 'users.id'))))
             ->whereNotIn('users.id', DB::table('follows')->select('followed_id')->where('follower_id', $persona->id))
             ->inRandomOrder()
             ->first();
@@ -252,7 +323,12 @@ class PersonaActions
             ->whereNotNull('posts.body')
             ->where('posts.user_id', '!=', $persona->id)
             ->where('posts.created_at', '>=', now()->subHours($hours))
-            ->whereIn('posts.user_id', $this->sharedInterestUserIds($persona));
+            ->where(fn ($q) => $q->whereIn('posts.user_id', $this->sharedInterestUserIds($persona))
+                // A person who never chose topics (an invited administrator,
+                // someone who skipped that step) shares none with any AI
+                // account, and would be ignored by all of them for ever.
+                ->orWhere(fn ($q) => $q->where('posts.is_ai', false)->whereNotExists(fn ($q) => $q->selectRaw('1')
+                    ->from('interest_user')->whereColumn('interest_user.user_id', 'posts.user_id'))));
     }
 
     private function sharedInterestUserIds(User $persona)

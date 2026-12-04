@@ -63,14 +63,14 @@ class SystemCheck extends Command
         $this->newLine();
         $provider = (string) $settings->get('ai.provider');
 
-        $this->note('AI engine', config('ai.enabled') ? 'on' : 'off (AI_ENGINE_ENABLED)');
+        $this->note('AI engine', app(Settings::class)->engineEnabled() ? 'on' : 'off (switch it on in the dashboard)');
         $this->note('AI text provider', $provider === 'template'
             ? 'built-in phrases (no provider key in use)'
             : $provider.($settings->has("ai.{$provider}.key") ? ', key saved' : ', NO KEY: AI text will fail'));
         $this->note('Daily AI budget', '$'.number_format((float) $settings->get('ai.daily_budget_usd'), 2));
         $this->note('Email', $settings->has('mail.resend_key') ? 'Resend key saved, sender '.$settings->get('mail.from_address') : 'no Resend key: emails are only written to the log');
-        $this->note('Market data', (string) config('ai.market.driver'));
-        $this->note('News', (string) config('ai.news.driver'));
+        $this->note('Market data', (string) app(Settings::class)->get('ai.market.driver'));
+        $this->note('News', (string) app(Settings::class)->get('ai.news.driver'));
         $this->note('Platform administrators', (string) DB::table('platform_admins')->count());
         $this->note('Networks', (string) DB::table('networks')->count());
         $this->note('AI accounts', (string) DB::table('users')->where('is_ai', true)->count());

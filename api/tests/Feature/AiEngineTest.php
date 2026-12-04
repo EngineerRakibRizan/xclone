@@ -669,4 +669,52 @@ class AiEngineTest extends TestCase
 
         $this->getJson("/api/v1/feed?after_id={$new->id}")->assertOk()->assertJsonCount(0, 'data');
     }
+
+    // --- Engaging with members --------------------------------------------------
+
+    public function test_a_members_post_is_reposted_and_liked_even_among_many_ai_posts(): void
+    {
+        $member = $this->human();
+        $actions = app(PersonaActions::class);
+        $publisher = app(PostPublisher::class);
+
+        // Twenty AI posts for every one written by a person.
+        foreach (range(1, 20) as $i) {
+            $publisher->publish($this->persona(), "AI post number {$i} about the metals desk.");
+        }
+        $post = $publisher->publish($member, 'A member asking what everyone makes of gold this week.');
+
+        $first = $this->persona();
+        $this->assertSame($post->id, $actions->repost($first)->target_post_id);
+        $this->assertSame($post->id, $actions->like($first)->target_post_id);
+
+        // The post is noticed, not swamped: four AI reposts at most, then AI posts again.
+        foreach (range(1, 8) as $i) {
+            $actions->repost($this->persona());
+        }
+        $this->assertSame(4, Post::query()->where('repost_of_id', $post->id)->count());
+    }
+
+    public function test_a_member_who_never_chose_topics_is_not_ignored(): void
+    {
+        // An invited administrator, say: no topics, so no topic in common with anyone.
+        $member = User::factory()->create(['birthdate' => '1990-01-01']);
+        $post = app(PostPublisher::class)->publish($member, 'First post here, hello everyone.');
+        $actions = app(PersonaActions::class);
+        $persona = $this->persona();
+
+        $this->assertSame($post->id, $actions->like($persona)->target_post_id);
+        $this->assertSame($post->id, $actions->repost($persona)->target_post_id);
+        $this->assertSame(AiAction::PUBLISHED, $actions->reply($persona)->status);
+        $this->assertSame(AiAction::PUBLISHED, $actions->follow($persona)->status);
+        $this->assertTrue(DB::table('follows')->where('follower_id', $persona->id)->where('followed_id', $member->id)->exists());
+    }
+
+    public function test_a_post_from_someone_in_distress_is_not_reposted(): void
+    {
+        $member = $this->human();
+        app(PostPublisher::class)->publish($member, 'I lost everything and I want to end it all.');
+
+        $this->assertSame('nothing_to_do', app(PersonaActions::class)->repost($this->persona())->reason);
+    }
 }

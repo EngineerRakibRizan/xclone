@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Api\Admin;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\ConsoleController;
+use App\Http\Controllers\Api\V1\ConversationController;
 use App\Http\Controllers\Api\V1\DiscoverController;
 use App\Http\Controllers\Api\V1\FeedController;
 use App\Http\Controllers\Api\V1\Manage\ManageController;
@@ -59,6 +61,25 @@ Route::prefix('v1')->middleware('network')->group(function () {
         Route::post('posts/{id}/repost', [PostController::class, 'repost'])->whereNumber('id');
         Route::delete('posts/{id}/repost', [PostController::class, 'undoRepost'])->whereNumber('id');
 
+        // Private messages. Only the two participants can read a conversation.
+        Route::get('conversations', [ConversationController::class, 'index']);
+        Route::get('conversations/unread', [ConversationController::class, 'unread']);
+        Route::post('conversations', [ConversationController::class, 'store']);
+        Route::get('conversations/{id}', [ConversationController::class, 'show'])->whereNumber('id');
+        Route::post('conversations/{id}/messages', [ConversationController::class, 'send'])->whereNumber('id')->middleware('throttle:messaging');
+
+        // The operator console: conversations members hold with AI accounts.
+        Route::prefix('console')->middleware('network.operator')->group(function () {
+            Route::get('summary', [ConsoleController::class, 'summary']);
+            Route::get('conversations', [ConsoleController::class, 'index']);
+            Route::get('conversations/{id}', [ConsoleController::class, 'show'])->whereNumber('id');
+            Route::post('conversations/{id}/reply', [ConsoleController::class, 'reply'])->whereNumber('id')->middleware('throttle:messaging');
+            Route::post('conversations/{id}/suggest', [ConsoleController::class, 'suggest'])->whereNumber('id')->middleware('throttle:suggestions');
+            Route::put('conversations/{id}/assignee', [ConsoleController::class, 'assign'])->whereNumber('id');
+            Route::post('conversations/{id}/notes', [ConsoleController::class, 'addNote'])->whereNumber('id');
+            Route::post('conversations/{id}/settle', [ConsoleController::class, 'settle'])->whereNumber('id');
+        });
+
         // This network's own administrators.
         Route::prefix('manage')->middleware('network.admin')->group(function () {
             Route::get('overview', [ManageController::class, 'overview']);
@@ -100,7 +121,13 @@ Route::prefix('admin/v1')->group(function () {
         Route::post('networks/{id}/images/{kind}', [Admin\NetworkController::class, 'storeImage'])->whereNumber('id')->whereIn('kind', NetworkEditor::IMAGE_KINDS);
         Route::delete('networks/{id}/images/{kind}', [Admin\NetworkController::class, 'removeImage'])->whereNumber('id')->whereIn('kind', NetworkEditor::IMAGE_KINDS);
 
+        Route::get('users', [Admin\MonitorController::class, 'users']);
+        Route::patch('users/{id}', [Admin\MonitorController::class, 'updateUser'])->whereNumber('id');
+        Route::get('ai-activity', [Admin\MonitorController::class, 'aiActivity']);
+        Route::get('messages', [Admin\MonitorController::class, 'messages']);
+
         Route::get('settings', [Admin\SettingsController::class, 'show']);
+        Route::post('settings/test-feed', [Admin\SettingsController::class, 'testFeed']);
         Route::put('settings', [Admin\SettingsController::class, 'update']);
         Route::post('settings/test-ai', [Admin\SettingsController::class, 'testAi']);
         Route::post('settings/test-email', [Admin\SettingsController::class, 'testEmail']);

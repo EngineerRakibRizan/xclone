@@ -176,8 +176,33 @@ class TemplateGenerator implements TextGenerator
         'Useful framing. The risk side deserves as much attention as the idea.',
     ];
 
+    private const DIRECT_REPLIES = [
+        'Thanks for the message. A member of the team will look at this and come back to you.',
+        'Thank you for getting in touch. Could you tell me a little more about what you need?',
+        'Good question. Let me check with the team so you get the right answer.',
+        'Thanks for writing. I have passed this on, and someone will follow up with you here.',
+    ];
+
+    private const TREND_LINES = [
+        'Seeing a lot of people on this today. Adding one thought:',
+        'Joining the conversation here.',
+        'Plenty being said on this one. From where I sit:',
+        'Since everyone is talking about it:',
+    ];
+
     public function generate(GenerationRequest $request): GenerationResult
     {
+        if ($request->message !== null) {
+            return new GenerationResult(self::pick(self::DIRECT_REPLIES));
+        }
+
+        if ($request->trend !== null) {
+            $topic = self::TOPICS[$request->interest] ?? self::TOPICS['general-discussion'];
+            $lines = $topic['lines'] !== [] ? $topic['lines'] : self::TOPICS['general-discussion']['lines'];
+
+            return new GenerationResult(self::pick(self::TREND_LINES).' '.self::pick($lines).' #'.$request->trend);
+        }
+
         if ($request->isReply()) {
             return new GenerationResult(self::pick(self::REPLIES));
         }
