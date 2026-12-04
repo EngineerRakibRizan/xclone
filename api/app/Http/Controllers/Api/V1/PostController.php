@@ -52,7 +52,7 @@ class PostController extends Controller
         // Only the member's own freshly uploaded pictures may be attached, and
         // never on a reply (replies stay text, like the automated ones).
         $media = [];
-        if (! $parent && ! empty($data['media_ids'])) {
+        if (config('xclone.media_enabled') && ! $parent && ! empty($data['media_ids'])) {
             $media = \App\Models\Media::query()
                 ->where('source', 'upload')
                 ->whereIn('id', $data['media_ids'])

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AtSign, Globe, ImagePlus, UserCheck, X as XIcon, type LucideIcon } from "lucide-react";
 import { x, RequestError } from "@/lib/client";
-import { POST_MAX_LENGTH } from "@/lib/config";
+import { MEDIA_ENABLED, POST_MAX_LENGTH } from "@/lib/config";
 import { cx } from "@/lib/format";
 import type { Post, PostMediaItem, ReplyPolicy, User } from "@/lib/types";
 import { Avatar } from "./avatar";
@@ -205,7 +205,7 @@ export function Composer({ me, replyTo, onPosted, autoFocus = false }: Props) {
         ) : null}
 
         <div className={cx("flex items-center gap-3 pt-2", !replyTo && "border-t border-line")}>
-          {!replyTo ? (
+          {MEDIA_ENABLED && !replyTo ? (
             <>
               <input ref={fileInput} type="file" accept="image/*" multiple hidden onChange={(event) => addFiles(event.target.files)} />
               <button

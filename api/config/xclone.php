@@ -19,6 +19,11 @@ return [
     // Youngest age allowed to register.
     'min_age' => (int) env('XCLONE_MIN_AGE', 13),
 
+    // Pictures and video on posts. Off: the network is text only, nothing is
+    // downloaded or stored, and the upload button is hidden. The web app's
+    // NEXT_PUBLIC_MEDIA must match.
+    'media_enabled' => (bool) env('XCLONE_MEDIA', false),
+
     // Longest post body, in characters.
     'post_max_length' => (int) env('XCLONE_POST_MAX_LENGTH', 500),
 

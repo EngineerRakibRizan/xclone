@@ -31,7 +31,7 @@ class RichPostsTest extends TestCase
         parent::setUp();
         $this->seed(InterestSeeder::class);
         Storage::fake('public');
-        config(['ai.text.driver' => 'template', 'ai.media.driver' => 'pixabay']);
+        config(['ai.text.driver' => 'template', 'ai.media.driver' => 'pixabay', 'xclone.media_enabled' => true]);
         // A media provider that makes real small JPEGs in memory, no network.
         $this->app->instance(MediaProvider::class, new FakeMedia);
         $this->app->forgetInstance(MediaLibrary::class);
@@ -203,5 +203,21 @@ class RichPostsTest extends TestCase
         $this->actingAs($member)->withHeader('X-Network', $network->slug)
             ->postJson('/api/v1/media', ['file' => UploadedFile::fake()->create('notes.pdf', 100, 'application/pdf')])
             ->assertStatus(422);
+    }
+
+    public function test_with_media_switched_off_the_network_is_text_only(): void
+    {
+        config(['xclone.media_enabled' => false, 'ai.media.image_chance' => 100, 'ai.media.video_chance' => 0]);
+        $network = Network::factory()->create();
+        $member = User::factory()->in($network)->create(['birthdate' => '1990-01-01']);
+
+        // Automated posts carry nothing, and nothing is downloaded.
+        app(PersonaActions::class)->post($this->persona());
+        $this->assertSame(0, Media::query()->count());
+
+        // Members cannot upload.
+        $this->actingAs($member)->withHeader('X-Network', $network->slug)
+            ->postJson('/api/v1/media', ['file' => UploadedFile::fake()->image('x.jpg')])
+            ->assertNotFound();
     }
 }

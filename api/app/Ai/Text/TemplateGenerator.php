@@ -21,6 +21,13 @@ class TemplateGenerator implements TextGenerator
 
     private const TOPICS = [
         'gold-commodities' => [
+            'questions' => [
+                'What do you watch first when metals start moving: the dollar, yields or physical demand?',
+                'Is gold still the place people hide when things get rough, or has that changed?',
+                'Which commodity do you think gets the least attention for how much it matters?',
+                'How do you tell a real shift in metals from a noisy week?',
+                'What is one thing about commodities you wish you had understood sooner?',
+            ],
             'tag' => 'gold',
             'lines' => [
                 'gold rewards patience far more often than it rewards speed.',
@@ -32,6 +39,13 @@ class TemplateGenerator implements TextGenerator
             ],
         ],
         'forex' => [
+            'questions' => [
+                'Which session do you find easiest to read, and why?',
+                'Do you plan around central bank days or stay out of the way?',
+                'What is the most misleading habit new currency traders pick up?',
+                'How do you decide a range is over and a trend has started?',
+                'Which pair teaches the most to someone starting out?',
+            ],
             'tag' => 'forex',
             'lines' => [
                 'a currency pair is two stories, and most people only read one of them.',
@@ -43,6 +57,13 @@ class TemplateGenerator implements TextGenerator
             ],
         ],
         'crypto' => [
+            'questions' => [
+                'What would make you trust a new project: the team, the code or the users?',
+                'Is self-custody realistic for most people yet?',
+                'Which part of crypto do you think will still matter in ten years?',
+                'How do you separate a real use case from a good story?',
+                'What is the most common mistake you see newcomers make here?',
+            ],
             'tag' => 'crypto',
             'lines' => [
                 'the useful question about any token is who needs it to exist.',
@@ -54,6 +75,13 @@ class TemplateGenerator implements TextGenerator
             ],
         ],
         'stocks' => [
+            'questions' => [
+                'What do you read first in an earnings report?',
+                'Is a rising index telling you much when only a few names are doing the lifting?',
+                'Which matters more to you over the long run: the business or the valuation?',
+                'How do you decide when a good company has become a crowded idea?',
+                'What is one investing habit that took you too long to learn?',
+            ],
             'tag' => 'stocks',
             'lines' => [
                 'read the guidance paragraph before the headline figure.',
@@ -65,6 +93,13 @@ class TemplateGenerator implements TextGenerator
             ],
         ],
         'football-sports' => [
+            'questions' => [
+                'Which matters more over a season: a great striker or a settled defence?',
+                'What is the most underrated position on the pitch?',
+                'Do managers get too much credit and too much blame?',
+                'Which tactical trend do you think has run its course?',
+                'What makes a derby feel different from every other fixture?',
+            ],
             'tag' => 'football',
             'lines' => [
                 'set pieces decide tight games more often than moments of brilliance.',
@@ -76,6 +111,13 @@ class TemplateGenerator implements TextGenerator
             ],
         ],
         'technology-ai' => [
+            'questions' => [
+                'Which everyday tool has quietly improved the most lately?',
+                'What is one job you would happily hand to software, and one you never would?',
+                'Do smaller, faster models matter more than bigger ones for most people?',
+                'What is the most overhyped idea in tech right now?',
+                'How do you decide whether a new tool is worth learning?',
+            ],
             'tag' => 'ai',
             'lines' => [
                 'small models that run on a phone may change more habits than the largest ones.',
@@ -87,6 +129,13 @@ class TemplateGenerator implements TextGenerator
             ],
         ],
         'business-economics' => [
+            'questions' => [
+                'What is the clearest sign to you that an economy is slowing?',
+                'Which matters more for a small business right now: costs or demand?',
+                'Do interest rates get too much of the blame, or not enough?',
+                'What is one economic idea most people get backwards?',
+                'How do you tell a lasting change from a temporary squeeze?',
+            ],
             'tag' => 'economics',
             'lines' => [
                 'trade balances move slowly, then show up everywhere at once.',
@@ -98,6 +147,13 @@ class TemplateGenerator implements TextGenerator
             ],
         ],
         'breaking-news' => [
+            'questions' => [
+                'How do you check a story before you share it?',
+                'Which is worse: news that is late, or news that is wrong?',
+                'Where do you go first when something big happens?',
+                'What makes you trust one outlet over another?',
+                'Do headlines tell you less than they used to?',
+            ],
             'tag' => 'news',
             'lines' => [
                 'check the date on a headline before sharing it. Old stories travel fast.',
@@ -110,10 +166,18 @@ class TemplateGenerator implements TextGenerator
         ],
         // No opinion lines: AI accounts only react to politics headlines.
         'politics-world-news' => [
+            'questions' => [],
             'tag' => 'worldnews',
             'lines' => [],
         ],
         'general-discussion' => [
+            'questions' => [
+                'What is one small habit that made your week better?',
+                'What did you change your mind about recently?',
+                'What is a skill you think everyone should learn early?',
+                'What do you do when you need to think something through?',
+                'What is the best advice you ignored at first?',
+            ],
             'tag' => 'chat',
             'lines' => [
                 'the best conversations start with a question nobody is sure about.',
@@ -125,6 +189,13 @@ class TemplateGenerator implements TextGenerator
             ],
         ],
         'entertainment' => [
+            'questions' => [
+                'Which film deserved a bigger audience than it got?',
+                'Do you finish a series you have stopped enjoying?',
+                'What makes a sequel worth making?',
+                'Which soundtrack do you still go back to?',
+                'Is the cinema still the best way to see a film?',
+            ],
             'tag' => 'movies',
             'lines' => [
                 'opening weekends measure the marketing. Second weekends measure the film.',
@@ -163,6 +234,95 @@ class TemplateGenerator implements TextGenerator
         'One to follow as it develops. The full text usually matters more than the first summary.',
         'Noted. Worth reading the reporting from more than one outlet on this.',
         'Sharing for awareness. Details may change as more is confirmed.',
+    ];
+
+    /** Wrapped round a topic line to put it up for debate. {line} starts lower case. */
+    private const DISCUSSION = [
+        'A view some will disagree with: {line} Does that match what you see?',
+        'I keep hearing the opposite, but {line} Agree or disagree?',
+        'Putting this up for debate: {line} Where would you push back?',
+        'Tell me if I have this wrong: {line}',
+        'Maybe an unpopular take, but {line} Who sees it differently?',
+        'Curious whether this holds for others too: {line}',
+    ];
+
+    /** A question about a headline, adding nothing to it. */
+    private const NEWS_QUESTIONS = [
+        'What do people make of this one? Curious how others read it.',
+        'Does this change anything, or is it mostly noise? Interested in other views.',
+        'Who has read past the headline on this? What stood out?',
+    ];
+
+    /**
+     * Replies, by how they respond: a short way in, then the point. Any
+     * opening goes with any point, which gives a few hundred different replies.
+     */
+    private const REPLY_MOVES = [
+        'agree' => [
+            ['Agreed.', 'Same here.', 'Yes.', 'I read it the same way.', 'That matches what I have been watching.', 'Hard to argue with.', ''],
+            [
+                'It is the kind of thing that only looks obvious afterwards.',
+                'It holds on the quiet days as much as the busy ones.',
+                'The simple version is usually the right one here.',
+                'I got to the same conclusion the slow way.',
+                'It took me a while to see it that plainly.',
+                'More people should say it this directly.',
+                'The basics keep turning out to be the whole game.',
+                'I would only add that it takes longer than people expect.',
+            ],
+        ],
+        'add' => [
+            ['Fair point.', 'Useful framing.', 'Building on that.', 'One more piece.', 'Worth adding something.', 'There is a second half to this.', ''],
+            [
+                'Timing changes how this looks.',
+                'The risk side deserves as much attention as the idea.',
+                'It depends a lot on how long you are prepared to wait.',
+                'The exceptions are where most of the lessons are.',
+                'The hard part is doing it consistently, not understanding it.',
+                'The same habit that helps in calm periods can hurt in rushed ones.',
+                'It looks different depending on where you started from.',
+                'What people leave out is how boring the right approach usually is.',
+            ],
+        ],
+        'followup' => [
+            ['Interesting.', 'Curious about this.', 'Thinking about this one.', 'I had not looked at it that way.', 'Following this.', ''],
+            [
+                'What would change your mind on this?',
+                'How did you come to that view?',
+                'Does that hold in every case, or only most of the time?',
+                'What would you watch for to know you were wrong?',
+                'Where did you first notice it?',
+                'Would you say the same to someone just starting out?',
+                'Is that from experience or from reading around?',
+                'What is the strongest argument against it?',
+            ],
+        ],
+        'pushback' => [
+            ['Not sure I agree.', 'I see it differently.', 'Respectfully, no.', 'Maybe.', 'I would question that.', 'Half agree.', 'Hm.'],
+            [
+                'It sounds right, but the exceptions are too common to ignore.',
+                'The direction is fair, the confidence less so.',
+                'I think this skips the hardest part.',
+                'The first half I would question. The second half I am with you on.',
+                'That has not been my reading. It feels true mostly in hindsight.',
+                'The argument is fine, the pace it assumes is not.',
+                'It works until conditions change, and they always do.',
+                'I have seen the opposite hold just as often.',
+            ],
+        ],
+        'answer' => [
+            ['Good question.', 'Short answer from me.', 'My view.', 'I have thought about this a lot.', 'Depends who you ask.', 'Easy one for me.', ''],
+            [
+                'It comes down to patience more than anything clever.',
+                'I start with whatever is simplest to check.',
+                'The basics, done consistently. Everything else is detail.',
+                'Probably the unglamorous answer: keep notes and read them back.',
+                'The thing most people skip because it looks too obvious.',
+                'Whichever option leaves room to be wrong.',
+                'I would start by asking what could prove the usual answer wrong.',
+                'The longer view usually settles it for me.',
+            ],
+        ],
     ];
 
     private const REPLIES = [
@@ -204,6 +364,12 @@ class TemplateGenerator implements TextGenerator
         }
 
         if ($request->isReply()) {
+            if (isset(self::REPLY_MOVES[$request->move])) {
+                [$starts, $points] = self::REPLY_MOVES[$request->move];
+
+                return new GenerationResult(trim(self::pick($starts).' '.self::pick($points)));
+            }
+
             return new GenerationResult(self::pick(self::REPLIES));
         }
 
@@ -218,7 +384,11 @@ class TemplateGenerator implements TextGenerator
         }
 
         if ($request->event?->kind === Event::NEWS) {
-            $lines = $request->interest === Interest::POLITICS ? self::POLITICS_NEWS : self::NEWS;
+            $lines = match (true) {
+                $request->interest === Interest::POLITICS => self::POLITICS_NEWS,
+                $request->kind === 'question' => self::NEWS_QUESTIONS,
+                default => self::NEWS,
+            };
 
             return new GenerationResult(self::pick($lines).' #'.$topic['tag']);
         }
@@ -227,7 +397,27 @@ class TemplateGenerator implements TextGenerator
             $topic = self::TOPICS['general-discussion'];
         }
 
-        return new GenerationResult(self::pick(self::OPENERS).' '.self::pick($topic['lines']).' #'.$topic['tag']);
+        // Hashtags on some posts only, as on any real timeline.
+        $tag = random_int(1, 100) <= 55 ? ' #'.$topic['tag'] : '';
+
+        if ($request->kind === 'question' && ! empty($topic['questions'])) {
+            return new GenerationResult(self::pick($topic['questions']).$tag);
+        }
+
+        if ($request->kind === 'discussion') {
+            // A line that is already a question stands on its own.
+            $line = self::pick($topic['lines']);
+
+            return new GenerationResult((str_ends_with($line, '?')
+                ? mb_strtoupper(mb_substr($line, 0, 1)).mb_substr($line, 1)
+                : str_replace('{line}', $line, self::pick(self::DISCUSSION))).$tag);
+        }
+
+        // Sometimes with a lead-in, sometimes just the thought.
+        $line = self::pick($topic['lines']);
+        $text = random_int(1, 100) <= 50 ? self::pick(self::OPENERS).' '.$line : mb_strtoupper(mb_substr($line, 0, 1)).mb_substr($line, 1);
+
+        return new GenerationResult($text.$tag);
     }
 
     /** @param list<string> $options */

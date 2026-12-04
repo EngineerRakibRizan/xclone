@@ -23,6 +23,12 @@ final readonly class GenerationRequest
         public ?string $message = null,
         /** A hashtag people are using right now, to join in on. Without the #. */
         public ?string $trend = null,
+        /** What a fresh post is: "opinion", "question" or "discussion". */
+        public ?string $kind = null,
+        /** How a reply responds: "agree", "add", "followup", "pushback" or "answer". */
+        public ?string $move = null,
+        /** The post that started the thread, when the reply is to a reply. */
+        public ?Post $thread = null,
     ) {}
 
     /** A harmless request used to prove that a provider key and model work. */

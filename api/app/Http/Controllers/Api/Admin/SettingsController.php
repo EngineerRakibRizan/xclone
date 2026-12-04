@@ -68,6 +68,8 @@ class SettingsController extends Controller
                     'last_event_at' => DB::table('events')->where('kind', Event::NEWS)->max('created_at'),
                 ],
                 'media' => [
+                    // False: the platform is text only and this section is hidden.
+                    'available' => (bool) config('xclone.media_enabled'),
                     'driver' => $this->feedDriver('ai.media.driver', Settings::MEDIA_DRIVERS),
                     'key_set' => $this->settings->has('ai.media.pixabay_key'),
                     'key_hint' => Settings::mask($this->settings->get('ai.media.pixabay_key')),

@@ -161,11 +161,14 @@ class AiEngineTest extends TestCase
 
         $lines = array_merge(
             $constants['OPENERS'], $constants['MOVE_UP'], $constants['MOVE_DOWN'], $constants['NEWS'], $constants['POLITICS_NEWS'], $constants['REPLIES'],
+            $constants['DISCUSSION'], $constants['NEWS_QUESTIONS'],
+            array_merge(...array_map(fn ($move) => array_filter(array_merge(...$move)), array_values($constants['REPLY_MOVES']))),
             ...array_map(fn ($topic) => $topic['lines'], array_values($constants['TOPICS'])),
+            ...array_map(fn ($topic) => $topic['questions'], array_values($constants['TOPICS'])),
         );
 
         foreach ($lines as $line) {
-            $verdict = $gate->check(str_replace('{name}', 'Gold', $line), $persona);
+            $verdict = $gate->check(str_replace(['{name}', '{line}'], ['Gold', 'patience beats speed.'], $line), $persona);
             $this->assertTrue($verdict->allowed, "Template line blocked ({$verdict->reason}): {$line}");
         }
     }

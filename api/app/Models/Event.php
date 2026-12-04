@@ -51,7 +51,7 @@ class Event extends Model
             'source' => $this->source,
             'simulated' => (bool) $this->is_simulated,
             'url' => $this->url,
-            'image_url' => $this->payload['image_url'] ?? null,
+            'image_url' => config('xclone.media_enabled') ? ($this->payload['image_url'] ?? null) : null,
         ];
     }
 }
