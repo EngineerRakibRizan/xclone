@@ -19,6 +19,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             items={[
               { href: "/", label: "Overview", icon: "dashboard" },
               { href: "/networks", label: "Networks", icon: "networks" },
+              { href: "/users", label: "Users", icon: "members" },
+              { href: "/ai-activity", label: "AI activity", icon: "activity" },
+              { href: "/messages", label: "Messages", icon: "messages" },
               { href: "/settings", label: "AI and email", icon: "settings" },
             ]}
             signOut={{ url: "/api/padmin-session/logout", then: "/login" }}

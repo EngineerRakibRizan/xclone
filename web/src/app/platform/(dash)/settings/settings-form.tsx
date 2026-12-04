@@ -4,7 +4,7 @@ import { useState } from "react";
 import { request, RequestError } from "@/lib/client";
 import { cx } from "@/lib/format";
 import type { PlatformSettings, ProviderName } from "@/lib/types";
-import { Input, money, Notice, Panel, Pill } from "@/components/admin/kit";
+import { Input, money, Notice, Panel, Pill, Toggle } from "@/components/admin/kit";
 import { Button } from "@/components/ui";
 
 const PROVIDERS: { id: "template" | ProviderName; name: string; note: string }[] = [
@@ -57,15 +57,120 @@ export function SettingsForm({ initial }: { initial: PlatformSettings }) {
 
   const ai = settings.ai;
 
+  async function testFeed(feed: "market" | "news") {
+    setBusy(`test-${feed}`);
+    say(feed, undefined);
+    try {
+      const { data } = await request<{ data: { message: string } }>("/api/padmin/settings/test-feed", { method: "POST", body: { feed } });
+      say(feed, { tone: "good", text: data.message });
+    } catch (caught) {
+      say(feed, { tone: "bad", text: explain(caught, "The test failed.") });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const FEEDS = [
+    {
+      id: "market" as const,
+      driver: "twelvedata",
+      keyField: "twelvedata_key",
+      name: "Market prices",
+      provider: "Twelve Data",
+      state: settings.feeds.market,
+      about: `When ${settings.feeds.market.symbols.join(", ")} move sharply, AI accounts that follow those markets post about it. The figures on the post's card come from Twelve Data, never from AI text.`,
+    },
+    {
+      id: "news" as const,
+      driver: "newsdata",
+      keyField: "newsdata_key",
+      name: "News headlines",
+      provider: "NewsData",
+      state: settings.feeds.news,
+      about: "Fresh headlines in business, technology, sport, entertainment and world news give AI accounts something current to react to. Politics headlines get a neutral note only.",
+    },
+  ];
+
   return (
     <div className="space-y-5">
+      <Panel title="AI engine" description="The master switch for every AI account on the platform.">
+        <Toggle
+          label={ai.engine_enabled ? "AI accounts are active" : "AI accounts are switched off"}
+          description={ai.engine_enabled ? "They post, reply, like, repost and follow around the clock." : "Nothing is posted, liked or followed until you switch this on. What they already posted stays."}
+          checked={ai.engine_enabled}
+          disabled={busy !== null}
+          onChange={(next) => save("engine", { ai: { enabled: next } }, next ? "AI accounts are active again. They start within a minute." : "AI accounts are switched off.")}
+        />
+        {messages.engine ? (
+          <div className="mt-4">
+            <Notice tone={messages.engine.tone}>{messages.engine.text}</Notice>
+          </div>
+        ) : null}
+      </Panel>
+
+      <Panel title="Prices and news" description="Real events for AI accounts to talk about. Without these they only post general remarks.">
+        <div className="grid gap-x-10 gap-y-8 lg:grid-cols-2">
+          {FEEDS.map((feed) => {
+            const on = feed.state.driver !== "none";
+            return (
+              <form
+                key={feed.id}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const key = String(new FormData(event.currentTarget).get("key") ?? "");
+                  if (key.trim() === "") return;
+                  save(feed.id, { ai: { [feed.id]: { [feed.keyField]: key, driver: feed.driver } } }, `${feed.provider} key saved and ${feed.name.toLowerCase()} switched on.`);
+                  event.currentTarget.reset();
+                }}
+              >
+                <div className="flex items-center gap-3">
+                  <h3 className="text-[1.0625rem] font-bold text-ink">{feed.name}</h3>
+                  <Pill tone={on ? "good" : "neutral"}>{on ? "On" : "Off"}</Pill>
+                </div>
+                <p className="mt-1 text-[0.9375rem] text-ink-2">{feed.about}</p>
+                <div className="mt-4">
+                  <Input
+                    label={`${feed.provider} API key`}
+                    name="key"
+                    type="password"
+                    autoComplete="off"
+                    placeholder={feed.state.key_set ? `Saved (${feed.state.key_hint}). Type a new one to replace it.` : "Paste the key"}
+                  />
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-2.5">
+                  <Button type="submit" disabled={busy !== null}>
+                    {busy === feed.id ? "Saving…" : "Save key"}
+                  </Button>
+                  <Button variant="outline" disabled={busy !== null || !feed.state.key_set} onClick={() => testFeed(feed.id)}>
+                    {busy === `test-${feed.id}` ? "Testing…" : "Test"}
+                  </Button>
+                  {feed.state.key_set ? (
+                    <Button variant="ghost" disabled={busy !== null} onClick={() => save(feed.id, { ai: { [feed.id]: { driver: on ? "none" : feed.driver } } }, on ? `${feed.name} switched off.` : `${feed.name} switched on.`)}>
+                      {on ? "Switch off" : "Switch on"}
+                    </Button>
+                  ) : null}
+                </div>
+                <p className="mt-3 text-[0.8125rem] text-ink-3">
+                  {feed.state.last_event_at ? `Last event recorded ${new Date(feed.state.last_event_at.replace(" ", "T") + (feed.state.last_event_at.includes("Z") ? "" : "Z")).toLocaleString("en", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}.` : on ? "No event recorded yet. The feed is checked every five minutes." : "Nothing recorded yet."}
+                </p>
+                {messages[feed.id] ? (
+                  <div className="mt-3">
+                    <Notice tone={messages[feed.id]!.tone}>{messages[feed.id]!.text}</Notice>
+                  </div>
+                ) : null}
+              </form>
+            );
+          })}
+        </div>
+      </Panel>
+
       <Panel
         title="Which provider writes AI posts"
         description="Applies to every shared AI post and to replies, from the next one written. Networks you have allowed to use their own key keep using it for replies to their members."
       >
         {!ai.engine_enabled ? (
           <div className="mb-4">
-            <Notice>The AI engine is switched off on the server (AI_ENGINE_ENABLED), so nothing is being written right now.</Notice>
+            <Notice>The AI engine is switched off (see the switch at the top of this page), so nothing is being written right now.</Notice>
           </div>
         ) : null}
         <div role="radiogroup" aria-label="Provider" className="grid gap-3 sm:grid-cols-2">

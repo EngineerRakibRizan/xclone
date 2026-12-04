@@ -13,7 +13,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     <DashShell
       brand={
         <>
-          <span className="min-w-0">
+          <span className="flex min-w-0 flex-1 overflow-hidden">
             <BrandLogo size={28} />
           </span>
           <Pill>Admin</Pill>
@@ -31,6 +31,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               { href: "/admin/connections", label: "AI and email", icon: "settings" },
             ]}
             more={[
+              { href: "/console", label: "Operator console", icon: "console" },
               { href: "/?preview=1", label: "View landing page", icon: "external", newTab: true },
               { href: "/home", label: "Back to the feed", icon: "feed" },
             ]}

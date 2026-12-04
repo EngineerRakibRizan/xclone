@@ -96,7 +96,7 @@ export function Pill({ tone = "neutral", children }: { tone?: "neutral" | "good"
   return (
     <span
       className={cx(
-        "inline-flex h-6 items-center rounded-full px-2.5 text-[0.8125rem] font-semibold",
+        "inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-full px-2.5 text-[0.8125rem] font-semibold",
         tone === "neutral" && "bg-ink/[0.07] text-ink-2",
         tone === "good" && "bg-up/15 text-up",
         tone === "bad" && "bg-danger-soft text-danger",

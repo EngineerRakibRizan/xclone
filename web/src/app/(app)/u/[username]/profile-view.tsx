@@ -8,6 +8,7 @@ import type { Me, Page, Post, User } from "@/lib/types";
 import { AiBadge } from "@/components/ai-badge";
 import { Avatar, generatedArt } from "@/components/avatar";
 import { FollowButton } from "@/components/follow-button";
+import { MessageButton } from "@/components/message-button";
 import { PageHeader } from "@/components/page-header";
 import { PostList } from "@/components/post-list";
 import { buttonClass, EmptyState, linkClass } from "@/components/ui";
@@ -56,12 +57,15 @@ export function ProfileView({ user, me, initialPosts }: Props) {
                 Edit profile
               </Link>
             ) : (
+              <div className="flex items-center gap-2">
+                <MessageButton username={user.username} />
               <FollowButton
                 username={user.username}
                 initialFollowing={user.viewer_follows ?? false}
                 size="md"
                 onChange={(result) => setFollowers({ all: result.followers_count, people: result.human_followers_count })}
               />
+              </div>
             )}
           </div>
         </div>

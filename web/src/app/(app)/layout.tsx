@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { BottomNav, SideNav } from "@/components/nav";
 import { RailSearch } from "@/components/rail-search";
-import { AdminNavLink, NavAccount, SuggestionsCard, TrendsCard } from "@/components/rails";
+import { AdminNavLink, ConsoleNavLink, NavAccount, SuggestionsCard, TrendsCard } from "@/components/rails";
 import { RowSkeletons } from "@/components/skeletons";
 
 /**
@@ -22,6 +22,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <SideNav
           extra={
             <Suspense fallback={null}>
+              <ConsoleNavLink />
               <AdminNavLink />
             </Suspense>
           }

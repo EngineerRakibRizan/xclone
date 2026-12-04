@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { MoreHorizontal, ShieldCheck } from "lucide-react";
+import { MoreHorizontal, ShieldCheck, Headset } from "lucide-react";
+import { UnreadBadge } from "./unread-badge";
 import { api, getMe } from "@/lib/api";
 import { count } from "@/lib/format";
 import type { Trend, User } from "@/lib/types";
@@ -40,6 +41,27 @@ export async function AdminNavLink() {
       <span className="flex h-[50px] items-center gap-5 rounded-full px-3 text-[1.25rem] text-ink transition-colors duration-150 group-hover:bg-ink/[0.07] xl:pr-7">
         <ShieldCheck size={26} strokeWidth={1.75} aria-hidden="true" />
         <span className="hidden xl:inline">Admin</span>
+      </span>
+    </Link>
+  );
+}
+
+/** Shown to this community's operators and administrators: the conversations held with AI accounts. */
+export async function ConsoleNavLink() {
+  const me = await getMe();
+
+  if (me.role !== "operator" && me.role !== "network_admin") {
+    return null;
+  }
+
+  return (
+    <Link href="/console" aria-label="Operator console" className="group flex py-1 xl:w-full">
+      <span className="flex h-[50px] items-center gap-5 rounded-full px-3 text-[1.25rem] text-ink transition-colors duration-150 group-hover:bg-ink/[0.07] xl:pr-7">
+        <span className="relative flex">
+          <Headset size={26} strokeWidth={1.75} aria-hidden="true" />
+          <UnreadBadge path="/console/summary" field="waiting" label="conversations waiting for an operator" />
+        </span>
+        <span className="hidden xl:inline">Console</span>
       </span>
     </Link>
   );

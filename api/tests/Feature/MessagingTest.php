@@ -79,8 +79,9 @@ class MessagingTest extends TestCase
     {
         $id = $this->open($this->alice, 'bob');
 
-        $this->as($this->alice)->postJson("/api/v1/conversations/{$id}/messages", ['body' => '  Hello Bob  '])
-            ->assertCreated()->assertJsonPath('data.body', 'Hello Bob')->assertJsonPath('data.mine', true)->assertJsonPath('data.human_assisted', false);
+        $first = $this->as($this->alice)->postJson("/api/v1/conversations/{$id}/messages", ['body' => '  Hello Bob  '])
+            ->assertCreated()->assertJsonPath('data.body', 'Hello Bob')->assertJsonPath('data.mine', true)->assertJsonPath('data.human_assisted', false)
+            ->json('data.id');
 
         // Bob has one unread conversation; Alice, who wrote, has none.
         $this->as($this->bob)->getJson('/api/v1/conversations/unread')->assertJsonPath('data.unread', 1);
@@ -95,7 +96,7 @@ class MessagingTest extends TestCase
         $this->assertSame($id, $this->open($this->bob, 'alice'));
 
         $this->as($this->bob)->postJson("/api/v1/conversations/{$id}/messages", ['body' => 'Hi Alice'])->assertCreated();
-        $this->as($this->alice)->getJson("/api/v1/conversations/{$id}?after=1")->assertOk()->assertJsonCount(1, 'messages');
+        $this->as($this->alice)->getJson("/api/v1/conversations/{$id}?after={$first}")->assertOk()->assertJsonCount(1, 'messages');
 
         $this->as($this->alice)->postJson("/api/v1/conversations/{$id}/messages", ['body' => ''])->assertUnprocessable();
         $this->as($this->alice)->postJson("/api/v1/conversations/{$id}/messages", ['body' => str_repeat('a', 1001)])->assertUnprocessable();

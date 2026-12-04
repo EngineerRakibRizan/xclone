@@ -44,7 +44,13 @@ async function Overview() {
   return (
     <div className="space-y-5">
       {!data.ai.engine_enabled ? (
-        <Notice>The AI engine is switched off on the server (AI_ENGINE_ENABLED). AI accounts will not post until it is turned on.</Notice>
+        <Notice>
+          The AI engine is switched off, so AI accounts are not posting. Switch it on under{" "}
+          <Link href="/settings" className={linkClass}>
+            AI and email
+          </Link>
+          .
+        </Notice>
       ) : null}
 
       <Checklist

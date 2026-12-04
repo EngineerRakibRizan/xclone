@@ -230,7 +230,88 @@ export type PlatformSettings = {
     spent_today_usd: number;
     providers: Record<ProviderName, { model: string; key_set: boolean; key_hint: string | null; price_input: number | null; price_output: number | null }>;
   };
+  feeds: {
+    market: { driver: "none" | "twelvedata"; key_set: boolean; key_hint: string | null; symbols: string[]; last_event_at: string | null };
+    news: { driver: "none" | "newsdata"; key_set: boolean; key_hint: string | null; last_event_at: string | null };
+  };
   mail: { key_set: boolean; key_hint: string | null; from_address: string | null; from_name: string | null };
+};
+
+// --- Private messages -------------------------------------------------------
+
+export type Peer = { id: number | null; name: string; username: string | null; is_ai: boolean; avatar_url: string | null };
+
+export type ConversationSummary = {
+  id: number;
+  with: Peer;
+  /** With an AI account: the community's team reads and answers. */
+  assisted: boolean;
+  last_message: { body: string; mine: boolean; at: string } | null;
+  unread: boolean;
+};
+
+export type DirectMessage = { id: number; body: string; mine: boolean; human_assisted: boolean; at: string };
+
+export type ConversationPage = { data: ConversationSummary; messages: DirectMessage[]; has_more: boolean };
+
+/** A conversation as operators see it in the console. */
+export type ConsoleRow = {
+  id: number;
+  member: Peer | null;
+  persona: Peer | null;
+  assignee: Peer | null;
+  waiting_since: string | null;
+  last_message: { body: string; from_member: boolean; at: string } | null;
+};
+
+export type ConsoleMessage = { id: number; body: string; from_member: boolean; operator: { id: number; name: string } | null; from_suggestion: boolean; at: string };
+
+export type ConsoleNote = { id: number; body: string; author: string; at: string };
+
+export type ConsoleSummary = { waiting: number; unassigned: number; mine: number; all: number; oldest_waiting_since: string | null; operators: Peer[]; personas: Peer[] };
+
+export type ConsoleThread = { data: ConsoleRow; messages: ConsoleMessage[]; notes: ConsoleNote[] };
+
+// --- Platform monitoring ----------------------------------------------------
+
+export type PlatformUser = {
+  id: number;
+  name: string;
+  username: string;
+  email: string | null;
+  avatar_url: string | null;
+  role: "user" | "operator" | "network_admin";
+  network: { id: number; name: string; slug: string } | null;
+  suspended: boolean;
+  email_verified: boolean;
+  posts_count: number;
+  joined_at: string;
+};
+
+export type PageMeta = { total: number; page: number; last_page: number };
+
+export type PlatformUsers = {
+  data: PlatformUser[];
+  meta: PageMeta;
+  networks: { id: number; name: string; slug: string }[];
+  totals: { people: number; suspended: number; operators: number; administrators: number };
+};
+
+export type AiActivity = {
+  data: { id: number; type: string; status: "published" | "blocked" | "skipped" | "failed"; reason: string | null; account: string; username: string | null; network: string | null; text: string | null; model: string | null; cost_usd: number; own_key: boolean; at: string }[];
+  meta: PageMeta;
+  networks: { id: number; name: string }[];
+  last_24h: { type: string; published: number; blocked: number; skipped: number; failed: number }[];
+};
+
+export type MessagingMonitor = {
+  networks: {
+    id: number; name: string; slug: string; status: "active" | "suspended"; operators: number;
+    ai_conversations: number; waiting: number; unassigned: number; oldest_waiting_since: string | null;
+    messages_to_ai_7d: number; operator_replies_7d: number; replies_from_suggestions_7d: number;
+    member_conversations: number; member_messages_7d: number;
+  }[];
+  totals: { waiting: number; unassigned: number; ai_conversations: number; operator_replies_7d: number; messages_to_ai_7d: number; member_messages_7d: number; oldest_waiting_since: string | null };
 };
 
 /** One day on a dashboard chart. People and AI are separate series. */
