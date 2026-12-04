@@ -46,6 +46,7 @@ class SettingsController extends Controller
         return response()->json(['data' => [
             'ai' => [
                 'engine_enabled' => $this->settings->engineEnabled(),
+                'actions_per_tick' => $this->settings->actionsPerTick(),
                 'provider' => $this->settings->get('ai.provider'),
                 'daily_budget_usd' => (float) $this->settings->get('ai.daily_budget_usd'),
                 'spent_today_usd' => round($governor->spentToday(), 4),
@@ -84,6 +85,7 @@ class SettingsController extends Controller
     {
         $rules = [
             'ai.enabled' => ['sometimes', 'boolean'],
+            'ai.max_actions_per_tick' => ['sometimes', 'integer', 'min:1', 'max:600'],
             'ai.market.driver' => ['sometimes', Rule::in(Settings::MARKET_DRIVERS)],
             'ai.market.twelvedata_key' => ['sometimes', 'nullable', 'string', 'max:300'],
             'ai.news.driver' => ['sometimes', Rule::in(Settings::NEWS_DRIVERS)],
@@ -104,7 +106,7 @@ class SettingsController extends Controller
 
         $data = $request->validate($rules);
 
-        foreach (['ai.provider', 'ai.daily_budget_usd', 'mail.resend_key', 'mail.from_address', 'mail.from_name',
+        foreach (['ai.provider', 'ai.daily_budget_usd', 'ai.max_actions_per_tick', 'mail.resend_key', 'mail.from_address', 'mail.from_name',
             'ai.market.driver', 'ai.market.twelvedata_key', 'ai.news.driver', 'ai.news.newsdata_key'] as $key) {
             if ($request->has($key)) {
                 $this->settings->set($key, (string) data_get($data, $key));

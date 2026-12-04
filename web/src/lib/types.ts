@@ -225,6 +225,7 @@ export type ProviderName = "anthropic" | "openai" | "gemini";
 export type PlatformSettings = {
   ai: {
     engine_enabled: boolean;
+    actions_per_tick: number;
     provider: "template" | ProviderName;
     daily_budget_usd: number;
     spent_today_usd: number;
@@ -302,6 +303,20 @@ export type AiActivity = {
   meta: PageMeta;
   networks: { id: number; name: string }[];
   last_24h: { type: string; published: number; blocked: number; skipped: number; failed: number }[];
+};
+
+export type PersonaBatch = { id: number; requested: number; created: number; status: "queued" | "running" | "done" | "failed"; error: string | null; started_at: string };
+
+export type ProfilePool = {
+  pool: { total: number; active: number; paused: number; posts_24h: number };
+  running: PersonaBatch | null;
+  recent: PersonaBatch[];
+  topics: { slug: string; name: string }[];
+  languages: { code: string; name: string }[];
+  engine_enabled: boolean;
+  pace: number;
+  max_at_once: number;
+  sample: { name: string; username: string; avatar_url: string | null; language: string }[];
 };
 
 export type MessagingMonitor = {

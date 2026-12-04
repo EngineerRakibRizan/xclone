@@ -48,7 +48,7 @@ class Planner
                 ->when($silent->isNotEmpty(), fn ($q) => $q->where(fn ($q) => $q->whereNull('network_id')->orWhereNotIn('network_id', $silent)))
                 ->where(fn ($q) => $q->whereNull('ai_next_action_at')->orWhere('ai_next_action_at', '<=', $now))
                 ->orderByRaw('ai_next_action_at asc nulls first')
-                ->limit($limit ?? (int) config('ai.planner.max_actions_per_tick'))
+                ->limit($limit ?? app(Settings::class)->actionsPerTick())
                 ->get();
 
             // Out of budget: accounts stay active, but stop writing.

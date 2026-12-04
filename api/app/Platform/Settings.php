@@ -29,6 +29,7 @@ class Settings
         'ai.news.newsdata_key' => 'ai.news.newsdata.key',
         'ai.provider' => 'ai.text.driver',
         'ai.daily_budget_usd' => 'ai.budget.daily_usd',
+        'ai.max_actions_per_tick' => 'ai.planner.max_actions_per_tick',
         'ai.anthropic.key' => 'ai.text.anthropic.key',
         'ai.anthropic.model' => 'ai.text.anthropic.model',
         'ai.openai.key' => 'ai.text.openai.key',
@@ -88,6 +89,12 @@ class Settings
     public function engineEnabled(): bool
     {
         return filter_var($this->get('ai.enabled'), FILTER_VALIDATE_BOOLEAN);
+    }
+
+    /** How many profiles the planner may wake each minute. Keeps the feed lively without a flood. */
+    public function actionsPerTick(): int
+    {
+        return max(1, min(600, (int) $this->get('ai.max_actions_per_tick')));
     }
 
     public function has(string $key): bool

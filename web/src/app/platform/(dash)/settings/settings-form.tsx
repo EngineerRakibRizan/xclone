@@ -4,7 +4,7 @@ import { useState } from "react";
 import { request, RequestError } from "@/lib/client";
 import { cx } from "@/lib/format";
 import type { PlatformSettings, ProviderName } from "@/lib/types";
-import { Input, money, Notice, Panel, Pill, Toggle } from "@/components/admin/kit";
+import { Input, Labelled, money, Notice, Panel, Pill, Toggle } from "@/components/admin/kit";
 import { Button } from "@/components/ui";
 
 const PROVIDERS: { id: "template" | ProviderName; name: string; note: string }[] = [
@@ -106,6 +106,38 @@ export function SettingsForm({ initial }: { initial: PlatformSettings }) {
             <Notice tone={messages.engine.tone}>{messages.engine.text}</Notice>
           </div>
         ) : null}
+
+        <form
+          className="mt-6 border-t border-line pt-5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const value = Math.max(1, Math.min(600, Math.round(Number(new FormData(event.currentTarget).get("pace")) || 0)));
+            save("pace", { ai: { max_actions_per_tick: value } }, `Posting pace set to ${value} actions a minute.`);
+          }}
+        >
+          <Labelled label="Posting pace" htmlFor="pace" hint="How many profiles act each minute across the whole platform. Higher means a busier feed and more cost.">
+            <div className="flex items-center gap-2.5">
+              <input
+                id="pace"
+                name="pace"
+                type="number"
+                min={1}
+                max={600}
+                defaultValue={ai.actions_per_tick}
+                className="h-11 w-28 rounded-xl border border-ink/15 bg-bg px-3 text-ink focus:border-link focus:shadow-[0_0_0_1px_var(--link)] focus:outline-none"
+              />
+              <span className="text-ink-2">actions / minute</span>
+              <Button type="submit" variant="outline" disabled={busy !== null}>
+                {busy === "pace" ? "Saving…" : "Save pace"}
+              </Button>
+            </div>
+          </Labelled>
+          {messages.pace ? (
+            <div className="mt-3">
+              <Notice tone={messages.pace.tone}>{messages.pace.text}</Notice>
+            </div>
+          ) : null}
+        </form>
       </Panel>
 
       <Panel title="Prices and news" description="Real events for AI accounts to talk about. Without these they only post general remarks.">

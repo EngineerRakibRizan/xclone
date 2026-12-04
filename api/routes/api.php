@@ -121,6 +121,9 @@ Route::prefix('admin/v1')->group(function () {
         Route::post('networks/{id}/images/{kind}', [Admin\NetworkController::class, 'storeImage'])->whereNumber('id')->whereIn('kind', NetworkEditor::IMAGE_KINDS);
         Route::delete('networks/{id}/images/{kind}', [Admin\NetworkController::class, 'removeImage'])->whereNumber('id')->whereIn('kind', NetworkEditor::IMAGE_KINDS);
 
+        Route::get('profiles', [Admin\ProfilesController::class, 'index']);
+        Route::post('profiles', [Admin\ProfilesController::class, 'store']);
+        Route::get('profiles/batches/{id}', [Admin\ProfilesController::class, 'batch'])->whereNumber('id');
         Route::get('users', [Admin\MonitorController::class, 'users']);
         Route::patch('users/{id}', [Admin\MonitorController::class, 'updateUser'])->whereNumber('id');
         Route::get('ai-activity', [Admin\MonitorController::class, 'aiActivity']);

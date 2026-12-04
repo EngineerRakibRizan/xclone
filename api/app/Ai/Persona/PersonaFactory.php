@@ -137,10 +137,13 @@ class PersonaFactory
      * @param  Network|null  $network  create them for this network only
      * @param  list<string>  $names  accounts with these names, created in addition to $count
      * @param  string  $nameStyle  how generated names look: "brand" or "person"
+     * @param  list<string>  $languages  BCP-47 codes to spread accounts across; empty means English
      * @return Collection<int, User>
      */
-    public function create(int $count, array $interestSlugs = [], ?Network $network = null, array $names = [], string $nameStyle = 'brand'): Collection
+    public function create(int $count, array $interestSlugs = [], ?Network $network = null, array $names = [], string $nameStyle = 'brand', array $languages = []): Collection
     {
+        $languages = array_values(array_filter($languages)) ?: ['en'];
+
         if (! in_array($nameStyle, self::NAME_STYLES, true)) {
             throw new InvalidArgumentException('The name style is "brand" or "person".');
         }
@@ -170,7 +173,7 @@ class PersonaFactory
             ->pluck('name')->flip();
         $created = collect();
 
-        DB::transaction(function () use ($total, $names, $nameStyle, $network, $interests, &$takenUsernames, &$takenNames, $created) {
+        DB::transaction(function () use ($total, $names, $nameStyle, $languages, $network, $interests, &$takenUsernames, &$takenNames, $created) {
             for ($i = 0; $i < $total; $i++) {
                 $primary = $interests[$i % $interests->count()];
                 $name = $names[$i] ?? ($nameStyle === 'person'
@@ -181,6 +184,7 @@ class PersonaFactory
                 // ("oscar_472"), which leaves the plain one for a real Oscar.
                 $username = $this->uniqueUsername($name, $takenUsernames, numbered: ! isset($names[$i]) && $nameStyle === 'person');
                 [$tone, $style] = self::VOICES[random_int(0, count(self::VOICES) - 1)];
+                $language = $languages[$i % count($languages)];
                 $activeHours = random_int(14, 18);
                 $actionsPerDay = random_int(8, 28);
 
@@ -188,11 +192,11 @@ class PersonaFactory
                     'name' => $name,
                     'username' => $username,
                     'bio' => $this->bio($primary->name, $tone),
-                    'language' => 'en',
+                    'language' => $language,
                     'ai_profile' => [
                         'tone' => $tone,
                         'style' => $style,
-                        'language' => 'en',
+                        'language' => $language,
                         'primary_interest' => $primary->slug,
                         'actions_per_day' => $actionsPerDay,
                         // Hours are UTC. Spread so some accounts are awake at any time.

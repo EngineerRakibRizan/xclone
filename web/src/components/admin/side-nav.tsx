@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, ExternalLink, Headset, Home, LayoutDashboard, LogOut, MessagesSquare, Network, PanelsTopLeft, ShieldCheck, SlidersHorizontal, UsersRound, type LucideIcon } from "lucide-react";
+import { Activity, ExternalLink, Headset, Home, LayoutDashboard, LogOut, MessagesSquare, Network, PanelsTopLeft, ShieldCheck, SlidersHorizontal, Sparkles, UsersRound, type LucideIcon } from "lucide-react";
 import { hardNavigate } from "@/lib/browser";
 import { request } from "@/lib/client";
 import { cx } from "@/lib/format";
 
 /** Icons are chosen by name, so a server component can describe the menu. */
-const ICONS = { dashboard: LayoutDashboard, networks: Network, settings: SlidersHorizontal, landing: PanelsTopLeft, members: UsersRound, feed: Home, external: ExternalLink, activity: Activity, messages: MessagesSquare, console: Headset, admin: ShieldCheck } satisfies Record<string, LucideIcon>;
+const ICONS = { dashboard: LayoutDashboard, networks: Network, settings: SlidersHorizontal, landing: PanelsTopLeft, members: UsersRound, feed: Home, external: ExternalLink, activity: Activity, messages: MessagesSquare, console: Headset, admin: ShieldCheck, profiles: Sparkles } satisfies Record<string, LucideIcon>;
 
 export type NavItem = { href: string; label: string; icon: keyof typeof ICONS; newTab?: boolean };
 
