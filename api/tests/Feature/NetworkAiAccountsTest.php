@@ -287,6 +287,9 @@ class NetworkAiAccountsTest extends TestCase
     public function test_a_suspended_network_silences_its_ai_accounts(): void
     {
         [$karim] = $this->acmeAccounts()->all();
+        // Only Karim is due. A new account's first action is staggered at
+        // random and can land on "now", so the others are pinned to later.
+        DB::table('users')->where('is_ai', true)->update(['ai_next_action_at' => now()->addHour()]);
         DB::table('users')->where('id', $karim->id)->update(['ai_next_action_at' => now()->subMinute()]);
 
         app(NetworkProvisioner::class)->suspend($this->acme);
