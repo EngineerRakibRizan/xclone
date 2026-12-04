@@ -11,15 +11,26 @@ import { Button } from "@/components/ui";
 
 type Message = { tone: "good" | "bad"; text: string };
 
+const MODES = [
+  { id: "own", label: "My own names" },
+  { id: "random", label: "Random names" },
+] as const;
+
+const STYLES = [
+  { id: "person", label: "Like people", examples: "Jimmy, reggie, Hurricane, Night Shift Trader" },
+  { id: "brand", label: "Like brands", examples: "Aurum Desk, Pip Courier, Ticker Tape" },
+] as const;
+
 const failureText = (caught: unknown) => {
   const failure = caught instanceof RequestError ? caught : null;
   return (failure && Object.values(failure.errors)[0]?.[0]) || failure?.message || "That didn't work. Try again.";
 };
 
 /**
- * AI accounts that belong to this network alone. The platform owner types
- * names (one account per line) or a number, chooses topics, and the accounts
- * start posting inside this network only. They are AI accounts in every
+ * AI accounts that belong to this network alone. The platform owner either
+ * types names (one account per line) or asks for a number with random
+ * names, chooses topics, and the accounts start posting inside this network
+ * only. They are AI accounts in every
  * respect: labelled, and never counted as members.
  */
 export function AiAccounts({ networkId, networkName, initial }: { networkId: number; networkName: string; initial: NetworkAiAccounts }) {
@@ -27,6 +38,8 @@ export function AiAccounts({ networkId, networkName, initial }: { networkId: num
   const base = `/api/padmin/networks/${networkId}/ai-accounts`;
 
   const [list, setList] = useState(initial);
+  const [mode, setMode] = useState<"own" | "random">("own");
+  const [style, setStyle] = useState<"person" | "brand">("person");
   const [names, setNames] = useState("");
   const [extra, setExtra] = useState("");
   const [topics, setTopics] = useState<string[]>([]);
@@ -35,8 +48,9 @@ export function AiAccounts({ networkId, networkName, initial }: { networkId: num
   const [rowBusy, setRowBusy] = useState<number | null>(null);
   const [confirming, setConfirming] = useState<number | null>(null);
 
-  const typed = names.split("\n").map((line) => line.trim()).filter(Boolean);
-  const extraCount = Math.max(0, Math.floor(Number(extra) || 0));
+  // Only the chosen way of naming is sent, so a half-filled other side is ignored.
+  const typed = mode === "own" ? names.split("\n").map((line) => line.trim()).filter(Boolean) : [];
+  const extraCount = mode === "random" ? Math.max(0, Math.floor(Number(extra) || 0)) : 0;
   const total = typed.length + extraCount;
   const tooMany = total > list.limits.at_once;
 
@@ -51,7 +65,7 @@ export function AiAccounts({ networkId, networkName, initial }: { networkId: num
     try {
       const { data } = await request<{ data: { created: number; skipped: string[]; total: number } }>(base, {
         method: "POST",
-        body: { names: typed, count: extraCount, topics },
+        body: { names: typed, count: extraCount, name_style: style, topics },
       });
       const skipped = data.skipped.length ? ` ${data.skipped.length === 1 ? "One name was" : `${data.skipped.length} names were`} already in use and left out: ${data.skipped.slice(0, 5).join(", ")}${data.skipped.length > 5 ? "…" : ""}.` : "";
       setMessage({ tone: "good", text: `Created ${count(data.created)} AI ${data.created === 1 ? "account" : "accounts"}. They start posting within a few minutes.${skipped}` });
@@ -91,35 +105,86 @@ export function AiAccounts({ networkId, networkName, initial }: { networkId: num
       action={<Pill tone="ai">{count(list.meta.total)} created</Pill>}
     >
       <form onSubmit={create} className="grid gap-x-8 gap-y-5 lg:grid-cols-2">
-        <TextArea
-          label="Names, one per line"
-          name="ai-names"
-          rows={7}
-          value={names}
-          onChange={(event) => setNames(event.target.value)}
-          placeholder={"Karim Gold Desk\nNadia Charts\nTariq Metals"}
-          className="min-h-[188px]"
-          hint={
-            typed.length > 0
-              ? `${count(typed.length)} ${typed.length === 1 ? "name" : "names"}. Each becomes one account; its username is made from the name.`
-              : "Each line becomes one account. Do not use the names of real public figures or companies."
-          }
-        />
+        <div className="space-y-5">
+          <div>
+            <p id="ai-mode" className="mb-1.5 text-[0.875rem] font-semibold text-ink">
+              Account names
+            </p>
+            <div role="radiogroup" aria-labelledby="ai-mode" className="inline-flex rounded-xl border border-ink/15 p-0.5">
+              {MODES.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={mode === option.id}
+                  onClick={() => setMode(option.id)}
+                  className={cx("h-9 rounded-[10px] px-4 text-[0.9375rem] font-semibold transition-colors", mode === option.id ? "bg-ink text-bg" : "text-ink-2 hover:bg-ink/[0.06]")}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {mode === "own" ? (
+            <TextArea
+              label="Names, one per line"
+              name="ai-names"
+              rows={7}
+              value={names}
+              onChange={(event) => setNames(event.target.value)}
+              placeholder={"Karim Gold Desk\nNadia Charts\nTariq Metals"}
+              className="min-h-[188px]"
+              hint={
+                typed.length > 0
+                  ? `${count(typed.length)} ${typed.length === 1 ? "name" : "names"}. Each becomes one account; its username is made from the name.`
+                  : "Each line becomes one account. Do not use the names of real public figures or companies."
+              }
+            />
+          ) : (
+            <>
+              <Input
+                label="How many accounts"
+                name="ai-extra"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={list.limits.at_once}
+                value={extra}
+                onChange={(event) => setExtra(event.target.value)}
+                placeholder="50"
+                hint={`Up to ${count(list.limits.at_once)} at a time. Names and usernames are invented for you.`}
+              />
+
+              <div>
+                <p id="ai-style" className="mb-1.5 text-[0.875rem] font-semibold text-ink">
+                  Name style
+                </p>
+                <div role="radiogroup" aria-labelledby="ai-style" className="grid gap-2.5 sm:grid-cols-2">
+                  {STYLES.map((option) => (
+                    <button
+                      key={option.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={style === option.id}
+                      onClick={() => setStyle(option.id)}
+                      className={cx(
+                        "rounded-xl border px-3.5 py-3 text-left transition-colors",
+                        style === option.id ? "border-link shadow-[0_0_0_1px_var(--link)]" : "border-ink/15 hover:border-ink/35",
+                      )}
+                    >
+                      <span className="block font-semibold text-ink">{option.label}</span>
+                      <span className="mt-0.5 block text-[0.875rem] text-ink-2">{option.examples}</span>
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-1.5 text-[0.8125rem] text-ink-3">Either way every account shows the AI label. Names never come with a verified mark.</p>
+              </div>
+            </>
+          )}
+        </div>
 
         <div className="space-y-5">
-          <Input
-            label="More accounts with generated names"
-            name="ai-extra"
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={list.limits.at_once}
-            value={extra}
-            onChange={(event) => setExtra(event.target.value)}
-            placeholder="0"
-            hint="Optional. Names such as “Aurum Desk” are invented for you."
-          />
-
           <div>
             <p id="ai-topics" className="mb-1.5 text-[0.875rem] font-semibold text-ink">
               Topics they post about

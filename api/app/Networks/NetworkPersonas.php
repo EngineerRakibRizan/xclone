@@ -36,9 +36,10 @@ class NetworkPersonas
      * @param  list<string>  $names  one account per name
      * @param  int  $count  further accounts with generated names
      * @param  list<string>  $interests  interest slugs; empty means all topics
+     * @param  string  $nameStyle  how the generated names look: "brand" or "person"
      * @return array{created: Collection<int, User>, skipped: list<string>}
      */
-    public function create(Network $network, array $names, int $count, array $interests): array
+    public function create(Network $network, array $names, int $count, array $interests, string $nameStyle = 'brand'): array
     {
         [$names, $skipped] = $this->clean($network, $names);
         $total = count($names) + $count;
@@ -59,7 +60,7 @@ class NetworkPersonas
             throw ValidationException::withMessages(['names' => 'A network can have at most '.number_format(self::MAX_PER_NETWORK).' AI accounts of its own. There is room for '.max(0, $room).' more.']);
         }
 
-        return ['created' => $this->factory->create($count, $interests, $network, $names), 'skipped' => $skipped];
+        return ['created' => $this->factory->create($count, $interests, $network, $names, $nameStyle), 'skipped' => $skipped];
     }
 
     /**

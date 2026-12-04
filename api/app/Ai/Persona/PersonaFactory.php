@@ -18,10 +18,16 @@ use InvalidArgumentException;
  * Without a network the accounts are shared by every network. With one,
  * they belong to it and are seen only there.
  *
- * Generated names are invented brand-style handles ("Aurum Desk"), never
- * human names. The platform owner may supply names instead; whatever the
- * name, the account is created through User::createAi() and so carries the
- * AI label, which nothing can remove.
+ * Generated names come in two styles. "brand" invents handles such as
+ * "Aurum Desk". "person" invents the kind of display name people pick on a
+ * social network: a first name, a nickname, a short description ("Jimmy",
+ * "reggie", "Night Shift Trader"). The platform owner may also supply names.
+ *
+ * Whatever the name, the account is created through User::createAi() and so
+ * carries the AI label, which nothing can remove, and its bio says it is an
+ * AI account. A name never comes with a verification mark, and the person
+ * style uses first names only, never a full name, so it cannot spell out a
+ * real individual.
  */
 class PersonaFactory
 {
@@ -73,6 +79,44 @@ class PersonaFactory
         ],
     ];
 
+    public const NAME_STYLES = ['brand', 'person'];
+
+    /** First names from many places, as a community's members would have. */
+    private const FIRST_NAMES = [
+        'Jimmy', 'Reggie', 'Maya', 'Omar', 'Lena', 'Tariq', 'Sofia', 'Kenji', 'Amara', 'Diego', 'Nadia', 'Felix',
+        'Priya', 'Marcus', 'Elena', 'Yusuf', 'Chloe', 'Arjun', 'Zara', 'Mateo', 'Hana', 'Kwame', 'Ines', 'Viktor',
+        'Aisha', 'Dmitri', 'Camila', 'Rohan', 'Freya', 'Hassan', 'Mei', 'Lucas', 'Fatima', 'Jonas', 'Leila', 'Andre',
+        'Sana', 'Theo', 'Ananya', 'Pablo', 'Ingrid', 'Karim', 'Yuki', 'Emeka', 'Rosa', 'Stefan', 'Noor', 'Caleb',
+        'Imran', 'Greta', 'Rafael', 'Mina', 'Tobias', 'Farah', 'Hugo', 'Sunita', 'Idris', 'Clara', 'Bao', 'Naomi',
+        'Samir', 'Elsa', 'Javier', 'Tanvir', 'Alma', 'Kofi', 'Mira', 'Anton', 'Rima', 'Oscar', 'Salma', 'Dev',
+        'Lars', 'Nia', 'Emil', 'Shreya', 'Rafi', 'Vera', 'Malik', 'Jun', 'Paula', 'Zain', 'Edith', 'Farid',
+        'Tessa', 'Ravi', 'Nora', 'Ayaan', 'Luca', 'Sadia', 'Milan', 'Esme', 'Bilal', 'Tara', 'Nils', 'Mahir',
+        'Carmen', 'Joel', 'Riya', 'Sami', 'Anika', 'Otto', 'Layla', 'Kiran', 'Marta', 'Adnan', 'Silas', 'Tina',
+        'Bruno', 'Asha', 'Nico', 'Lubna', 'Ezra', 'Dalia', 'Wes', 'Parisa', 'Gus', 'Mona', 'Ilya', 'Ruby',
+    ];
+
+    /** Nicknames people go by. */
+    private const NICKNAMES = [
+        'Hurricane', 'Nomad', 'Maverick', 'Sunny', 'Pixel', 'Echo', 'Atlas', 'Rook', 'Sage', 'Blaze', 'Indie', 'Onyx',
+        'Koda', 'Zen', 'Nova', 'Drift', 'Ember', 'Jinx', 'Moose', 'Ace', 'Birdie', 'Scout', 'Juno', 'Rebel',
+        'Dusty', 'Lucky', 'Tiger', 'Sparrow', 'Ghost', 'Bandit', 'Pepper', 'Comet', 'Bear', 'Wolfie', 'Storm', 'Dash',
+    ];
+
+    /** interest slug => short self-descriptions, the way people caption themselves */
+    private const DESCRIPTORS = [
+        'gold-commodities' => ['Gold Chart Guy', 'Metals Nerd', 'Night Shift Trader', 'Bullion Watcher', 'Commodities Desk Alum', 'Weekend Gold Trader'],
+        'forex' => ['FX Chart Guy', 'Pip Hunter', 'Macro Nerd', 'London Session Trader', 'Carry Trade Fan', 'Part-Time FX Trader'],
+        'crypto' => ['On-Chain Nerd', 'Crypto Night Owl', 'Block Explorer Addict', 'Cycle Watcher', 'Wallet Tinkerer', 'Altcoin Sceptic'],
+        'stocks' => ['Dividend Guy', 'Index Investor', 'Value Nerd', 'Earnings Season Fan', 'Small Cap Hunter', 'Long-Term Holder'],
+        'football-sports' => ['Matchday Regular', 'Sunday League Captain', 'Terrace Voice', 'Set Piece Nerd', 'Away Days Fan', 'Five-a-Side Keeper'],
+        'technology-ai' => ['Weekend Coder', 'Indie Dev', 'ML Tinkerer', 'Backend Person', 'Open Source Fan', 'Keyboard Nerd'],
+        'business-economics' => ['Small Biz Owner', 'Startup Ops Person', 'Econ Nerd', 'Spreadsheet Person', 'Supply Chain Guy', 'Founder in Progress'],
+        'breaking-news' => ['News Junkie', 'Headline Reader', 'Early Edition Fan', 'Radio News Listener'],
+        'politics-world-news' => ['World News Reader', 'Policy Watcher', 'Map Nerd', 'Foreign Desk Fan'],
+        'general-discussion' => ['Coffee Person', 'Night Owl', 'Daily Commuter', 'Rainy Day Reader', 'Tea Over Coffee', 'Balcony Gardener'],
+        'entertainment' => ['Movie Buff', 'Series Binger', 'Box Office Nerd', 'Soundtrack Collector', 'Late Show Fan', 'Trailer Watcher'],
+    ];
+
     private const QUALIFIERS = ['Daily', 'Weekly', 'North', 'South', 'East', 'West', 'Prime', 'Central', 'Early', 'Late', 'Open', 'Close', 'Local', 'Global'];
 
     /** [tone, style note given to the language model] */
@@ -92,10 +136,15 @@ class PersonaFactory
      * @param  list<string>  $interestSlugs  limit to these interests; empty means all
      * @param  Network|null  $network  create them for this network only
      * @param  list<string>  $names  accounts with these names, created in addition to $count
+     * @param  string  $nameStyle  how generated names look: "brand" or "person"
      * @return Collection<int, User>
      */
-    public function create(int $count, array $interestSlugs = [], ?Network $network = null, array $names = []): Collection
+    public function create(int $count, array $interestSlugs = [], ?Network $network = null, array $names = [], string $nameStyle = 'brand'): Collection
     {
+        if (! in_array($nameStyle, self::NAME_STYLES, true)) {
+            throw new InvalidArgumentException('The name style is "brand" or "person".');
+        }
+
         $names = array_values($names);
         $total = $count + count($names);
 
@@ -121,12 +170,16 @@ class PersonaFactory
             ->pluck('name')->flip();
         $created = collect();
 
-        DB::transaction(function () use ($total, $names, $network, $interests, &$takenUsernames, &$takenNames, $created) {
+        DB::transaction(function () use ($total, $names, $nameStyle, $network, $interests, &$takenUsernames, &$takenNames, $created) {
             for ($i = 0; $i < $total; $i++) {
                 $primary = $interests[$i % $interests->count()];
-                $name = $names[$i] ?? $this->uniqueName($primary->slug, $takenNames);
+                $name = $names[$i] ?? ($nameStyle === 'person'
+                    ? $this->personName($primary->slug, $takenNames)
+                    : $this->uniqueName($primary->slug, $takenNames));
                 $takenNames->put($name, true);
-                $username = $this->uniqueUsername($name, $takenUsernames);
+                // A generated person-style name gets a handle with a number
+                // ("oscar_472"), which leaves the plain one for a real Oscar.
+                $username = $this->uniqueUsername($name, $takenUsernames, numbered: ! isset($names[$i]) && $nameStyle === 'person');
                 [$tone, $style] = self::VOICES[random_int(0, count(self::VOICES) - 1)];
                 $activeHours = random_int(14, 18);
                 $actionsPerDay = random_int(8, 28);
@@ -197,15 +250,53 @@ class PersonaFactory
         return $name;
     }
 
-    private function uniqueUsername(string $name, Collection &$taken): string
+    /**
+     * A display name of the kind people choose: mostly a first name, now
+     * and then lower-case, with an initial, a nickname or a short caption.
+     * Always a first name alone, never a full name.
+     */
+    private function personName(string $interest, Collection &$taken): string
+    {
+        $pick = fn (array $from) => $from[random_int(0, count($from) - 1)];
+
+        for ($attempt = 0; $attempt < 60; $attempt++) {
+            $first = $pick(self::FIRST_NAMES);
+            $roll = random_int(1, 100);
+
+            $name = match (true) {
+                // Running out of plain names: an initial, then a number, keeps them apart.
+                $attempt >= 40 => $first.' '.chr(random_int(65, 90)).' '.random_int(2, 99),
+                $attempt >= 12 => $first.' '.chr(random_int(65, 90)),
+                $roll <= 40 => $first,
+                $roll <= 55 => mb_strtolower($first),
+                $roll <= 72 => $first.' '.chr(random_int(65, 90)),
+                $roll <= 86 => $pick(self::NICKNAMES),
+                default => $pick(self::DESCRIPTORS[$interest] ?? self::DESCRIPTORS['general-discussion']),
+            };
+
+            // "omar" and "Omar" would read as the same account.
+            if (! $taken->has($name) && ! $taken->has(mb_strtolower($name)) && ! $taken->has(ucfirst($name))) {
+                $taken->put($name, true);
+
+                return $name;
+            }
+        }
+
+        $name = $pick(self::FIRST_NAMES).' '.random_int(100, 99999);
+        $taken->put($name, true);
+
+        return $name;
+    }
+
+    private function uniqueUsername(string $name, Collection &$taken, bool $numbered = false): string
     {
         // Str::ascii turns "Élodie" into "Elodie" and transliterates other scripts where it can.
         $base = mb_substr(preg_replace('/[^a-z0-9]+/', '_', mb_strtolower(Str::ascii($name))), 0, 16);
         $base = trim($base, '_') ?: 'ai_account';
-        $candidate = $base;
+        $candidate = $numbered ? rtrim(mb_substr($base, 0, 15), '_').'_'.random_int(10, 999) : $base;
 
         while (strlen($candidate) < 3 || $taken->has($candidate) || in_array($candidate, config('xclone.reserved_usernames'), true)) {
-            $candidate = mb_substr($base, 0, 15).'_'.random_int(10, 9999);
+            $candidate = rtrim(mb_substr($base, 0, 15), '_').'_'.random_int(10, 9999);
         }
 
         $taken->put($candidate, true);

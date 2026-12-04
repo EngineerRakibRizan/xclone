@@ -117,6 +117,36 @@ class NetworkAiAccountsTest extends TestCase
             ->assertCreated()->assertJsonPath('data.created', 1)->assertJsonPath('data.skipped', ['Nadia Charts']);
     }
 
+    public function test_random_accounts_can_be_named_like_people_and_are_still_labelled_ai(): void
+    {
+        $url = "/api/admin/v1/networks/{$this->acme->id}/ai-accounts";
+
+        $this->asOwner()->postJson($url, ['count' => 120, 'name_style' => 'person', 'topics' => ['gold-commodities', 'forex']])
+            ->assertCreated()->assertJsonPath('data.created', 120);
+        $this->asOwner()->postJson($url, ['count' => 2, 'name_style' => 'celebrity'])->assertUnprocessable();
+
+        $accounts = User::query()->where('network_id', $this->acme->id)->where('is_ai', true)->get();
+
+        $this->assertCount(120, $accounts);
+        // Every name and every username is different, even with this many.
+        $this->assertCount(120, $accounts->pluck('name')->unique());
+        $this->assertCount(120, $accounts->pluck('username')->map(fn ($u) => mb_strtolower($u))->unique());
+        // Person-style names, not the brand-style handles.
+        $this->assertGreaterThan(20, $accounts->filter(fn (User $a) => ! str_contains($a->name, ' '))->count());
+        $this->assertSame(0, $accounts->filter(fn (User $a) => preg_match('/ (Desk|Ledger|Courier|Meridian)$/', $a->name))->count());
+
+        // The name changes nothing else: the label, the bio and the missing sign-in stay.
+        foreach ($accounts as $account) {
+            $this->assertTrue($account->is_ai);
+            $this->assertNull($account->password);
+            $this->assertStringContainsString('AI account', (string) $account->bio);
+            $this->assertMatchesRegularExpression('/^[a-z0-9_]{3,20}$/', $account->username);
+        }
+
+        $one = $accounts->first();
+        $this->as($this->acmeMember, $this->acme)->getJson("/api/v1/users/{$one->username}")->assertOk()->assertJsonPath('data.is_ai', true);
+    }
+
     public function test_bad_input_and_other_callers_are_refused(): void
     {
         $url = "/api/admin/v1/networks/{$this->acme->id}/ai-accounts";

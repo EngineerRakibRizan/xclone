@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Admin;
 
+use App\Ai\Persona\PersonaFactory;
 use App\Http\Controllers\Controller;
 use App\Models\Interest;
 use App\Models\Network;
@@ -193,6 +194,7 @@ class NetworkController extends Controller
             'names' => ['nullable', 'array', 'max:'.NetworkPersonas::MAX_AT_ONCE],
             'names.*' => ['string', 'min:2', 'max:50', 'not_regex:~[<>@#/\\\\]|https?:~i'],
             'count' => ['nullable', 'integer', 'min:0', 'max:'.NetworkPersonas::MAX_AT_ONCE],
+            'name_style' => ['nullable', 'string', Rule::in(PersonaFactory::NAME_STYLES)],
             'topics' => ['nullable', 'array'],
             'topics.*' => ['string', Rule::exists('interests', 'slug')],
         ], [
@@ -202,7 +204,7 @@ class NetworkController extends Controller
         ]);
 
         try {
-            $result = $personas->create($network, $data['names'] ?? [], (int) ($data['count'] ?? 0), $data['topics'] ?? []);
+            $result = $personas->create($network, $data['names'] ?? [], (int) ($data['count'] ?? 0), $data['topics'] ?? [], $data['name_style'] ?? 'brand');
         } catch (InvalidArgumentException $e) {
             throw ValidationException::withMessages(['names' => $e->getMessage()]);
         }
