@@ -9,7 +9,7 @@ interface NewsProvider
     /**
      * Recent headlines for a provider category.
      *
-     * @return list<array{id: string, title: string, url: ?string, source: string, published_at: ?string}>
+     * @return list<array{id: string, title: string, url: ?string, source: string, image_url?: ?string, published_at: ?string}>
      */
     public function latest(string $category): array;
 }

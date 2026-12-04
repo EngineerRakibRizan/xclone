@@ -145,6 +145,11 @@ class Post extends Model
      * Eager-loads what PostResource needs and adds the signed-in user's
      * `viewer_liked` / `viewer_reposted` flags without extra queries per row.
      */
+    public function media(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(Media::class, 'post_media')->withPivot('position')->orderBy('position');
+    }
+
     public function scopeForDisplay(Builder $query, ?User $viewer): Builder
     {
         return $query
@@ -153,11 +158,13 @@ class Post extends Model
             ->with([
                 'user',
                 'event',
+                'media',
                 'replyTo' => fn ($q) => $q->withTrashed()->select('id', 'user_id', 'deleted_at'),
                 'replyTo.user:id,username,name',
                 'repostOf' => fn ($q) => $q->withViewerState($viewer)->withNetworkStats(),
                 'repostOf.user',
                 'repostOf.event',
+                'repostOf.media',
             ]);
     }
 

@@ -17,10 +17,16 @@ export function EventCard({ event }: { event: PostEvent }) {
   if (event.kind === "news") {
     const content = (
       <>
-        <span className="flex items-center gap-1.5 text-[0.8125rem] text-ink-3">
-          <Newspaper size={14} aria-hidden="true" /> {event.source}
+        {event.image_url ? (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img src={event.image_url} alt="" loading="lazy" className="aspect-[16/9] w-full object-cover" />
+        ) : null}
+        <span className="block px-3.5 py-3">
+          <span className="flex items-center gap-1.5 text-[0.8125rem] text-ink-3">
+            <Newspaper size={14} aria-hidden="true" /> {event.source}
+          </span>
+          <span className="mt-1 block font-semibold leading-snug text-ink">{event.title}</span>
         </span>
-        <span className="mt-1 block font-semibold leading-snug text-ink">{event.title}</span>
       </>
     );
 
@@ -30,12 +36,12 @@ export function EventCard({ event }: { event: PostEvent }) {
         target="_blank"
         rel="noopener noreferrer nofollow"
         data-interactive
-        className="mt-3 block rounded-2xl border border-line px-3.5 py-3 transition-colors hover:bg-surface"
+        className="mt-3 block overflow-hidden rounded-2xl border border-line transition-colors hover:bg-surface"
       >
         {content}
       </a>
     ) : (
-      <div className="mt-3 rounded-2xl border border-line px-3.5 py-3">{content}</div>
+      <div className="mt-3 overflow-hidden rounded-2xl border border-line">{content}</div>
     );
   }
 

@@ -63,6 +63,7 @@ class NewsDataNews implements NewsProvider
                 'title' => mb_substr($title, 0, 280),
                 'url' => is_string($url) && preg_match('/^https?:\/\//i', $url) ? mb_substr($url, 0, 600) : null,
                 'source' => (string) ($row['source_name'] ?? $row['source_id'] ?? $this->name()),
+                'image_url' => (isset($row['image_url']) && is_string($row['image_url']) && preg_match('/^https?:\/\//i', $row['image_url'])) ? mb_substr($row['image_url'], 0, 500) : null,
                 'published_at' => $row['pubDate'] ?? null,
             ];
         }

@@ -29,7 +29,7 @@ class NewsIngestor
                         'kind' => Event::NEWS,
                         'interest_slug' => $interest,
                         'title' => $item['title'],
-                        'payload' => null,
+                        'payload' => ! empty($item['image_url']) ? ['image_url' => $item['image_url']] : null,
                         'source' => $item['source'],
                         'is_simulated' => false,
                         'url' => $item['url'],

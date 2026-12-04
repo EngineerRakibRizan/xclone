@@ -39,6 +39,7 @@ class PostResource extends JsonResource
             'reposts_count' => $this->resource->displayReposts(),
             'viewer_liked' => (bool) ($attributes['viewer_liked'] ?? false),
             'viewer_reposted' => (bool) ($attributes['viewer_reposted'] ?? false),
+            'media' => $this->whenLoaded('media', fn () => $this->media->map(fn ($m) => $m->toCard())->values()),
             'event' => $this->when(
                 $this->event_id !== null && $this->relationLoaded('event') && $this->event !== null,
                 fn () => $this->event->toCard()

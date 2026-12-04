@@ -22,6 +22,8 @@ class PostController extends Controller
             'body' => ['required', 'string', 'max:'.config('xclone.post_max_length')],
             'reply_to_id' => ['nullable', 'integer'],
             'reply_policy' => ['nullable', Rule::in(Post::REPLY_POLICIES)],
+            'media_ids' => ['nullable', 'array', 'max:4'],
+            'media_ids.*' => ['integer'],
         ], [
             'body.required' => 'Write something before posting.',
             'body.max' => 'Posts can be up to '.config('xclone.post_max_length').' characters.',
@@ -47,7 +49,20 @@ class PostController extends Controller
             }
         }
 
-        $post = $this->publisher->publish($viewer, $body, $parent, $data['reply_policy'] ?? 'everyone');
+        // Only the member's own freshly uploaded pictures may be attached, and
+        // never on a reply (replies stay text, like the automated ones).
+        $media = [];
+        if (! $parent && ! empty($data['media_ids'])) {
+            $media = \App\Models\Media::query()
+                ->where('source', 'upload')
+                ->whereIn('id', $data['media_ids'])
+                ->get()
+                ->sortBy(fn ($m) => array_search($m->id, $data['media_ids']))
+                ->values()
+                ->all();
+        }
+
+        $post = $this->publisher->publish($viewer, $body, $parent, $data['reply_policy'] ?? 'everyone', null, $media);
 
         return (new PostResource($this->find($request, $post->id)))
             ->response()->setStatusCode(201);
