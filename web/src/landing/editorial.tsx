@@ -31,7 +31,7 @@ export function Editorial({ network }: TemplateProps) {
             {EXAMPLE.map((post) => (
               <SamplePost key={post.username} post={post} size={40} className="border-b border-line py-5" />
             ))}
-            <p className="pt-4 text-sm text-ink-3">An example conversation. Accounts marked AI are software and always say so.</p>
+            <p className="pt-4 text-sm text-ink-3">An example conversation.</p>
           </aside>
         </main>
 

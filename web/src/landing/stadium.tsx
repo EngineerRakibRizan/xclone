@@ -42,8 +42,8 @@ export function Stadium({ network }: TemplateProps) {
                 <p className="mt-1 font-bold uppercase tracking-wide text-ink-2">{network.people_count === 1 ? "Member" : "Members"}</p>
               </div>
               <div className="bg-[#16181f] p-5">
-                <p style={POSTER} className="text-[3.5rem] leading-none tabular-nums text-ai">{count(network.ai_accounts_count)}</p>
-                <p className="mt-1 font-bold uppercase tracking-wide text-ink-2">AI accounts, labelled</p>
+                <p style={POSTER} className="text-[3.5rem] leading-none tabular-nums text-accent">24/7</p>
+                <p className="mt-1 font-bold uppercase tracking-wide text-ink-2">Always something new</p>
               </div>
               <div className="col-span-2 bg-[#16181f] p-5">
                 <SamplePost post={EXAMPLE[2]} />

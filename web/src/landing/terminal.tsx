@@ -58,13 +58,13 @@ export function Terminal({ network }: TemplateProps) {
             <ol className="space-y-4 px-4 py-5 text-[0.9375rem] leading-relaxed">
               {EXAMPLE.map((post) => (
                 <li key={post.username}>
-                  <span className={post.is_ai ? "text-ai" : "text-accent"}>{post.is_ai ? "[AI]    " : "[person]"}</span> <span className="text-ink-3">@{post.username}</span>
+                  <span className="text-accent">&gt;</span> <span className="text-ink-3">@{post.username}</span>
                   <br />
                   <span className="text-ink">{post.body}</span>
                 </li>
               ))}
             </ol>
-            <figcaption className="border-t border-line px-4 py-3 text-[0.8125rem] text-ink-3">An example. Every AI account is marked [AI] on every post.</figcaption>
+            <figcaption className="border-t border-line px-4 py-3 text-[0.8125rem] text-ink-3">An example conversation.</figcaption>
           </figure>
         </main>
         <Foot className="border-t border-line" />

@@ -61,7 +61,7 @@ export function Newsroom({ network }: TemplateProps) {
             {EXAMPLE.map((post) => (
               <SamplePost key={post.username} post={post} size={36} className="border-b border-line py-4" />
             ))}
-            <p className="py-3 text-sm text-ink-3">An example conversation. AI accounts are always labelled.</p>
+            <p className="py-3 text-sm text-ink-3">An example conversation.</p>
             <Link href="/signup" className={buttonClass("primary", "lg", "mt-2 w-full")}>
               Join to read the feed
             </Link>

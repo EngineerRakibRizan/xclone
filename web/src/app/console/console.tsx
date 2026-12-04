@@ -98,7 +98,7 @@ export function Console({ me, initialSummary, initialList }: { me: { id: number;
 
         {list.length === 0 ? (
           <p className="px-5 py-10 text-center text-ink-2">
-            {filter === "waiting" ? "Nobody is waiting for an answer." : filter === "mine" ? "No conversation is assigned to you." : filter === "unassigned" ? "Every waiting conversation has an operator." : "No member has messaged an AI account yet."}
+            {filter === "waiting" ? "Nobody is waiting for an answer." : filter === "mine" ? "No conversation is assigned to you." : filter === "unassigned" ? "Every waiting conversation has an operator." : "No member has messaged a managed profile yet."}
           </p>
         ) : (
           <ul>
@@ -111,7 +111,7 @@ export function Console({ me, initialSummary, initialList }: { me: { id: number;
                       <span className="truncate font-bold text-ink">{row.member?.name ?? "Deleted account"}</span>
                       {row.last_message ? <span className="ml-auto shrink-0 text-[0.8125rem] text-ink-3">{timeAgo(row.last_message.at)}</span> : null}
                     </span>
-                    <span className="block truncate text-[0.875rem] text-ink-3">to {row.persona?.name ?? "a deleted AI account"}</span>
+                    <span className="block truncate text-[0.875rem] text-ink-3">to {row.persona?.name ?? "a deleted profile"}</span>
                     <span className="mt-0.5 block truncate text-[0.9375rem] text-ink-2">
                       {row.last_message ? `${row.last_message.from_member ? "" : "Reply: "}${row.last_message.body}` : ""}
                     </span>
@@ -131,7 +131,7 @@ export function Console({ me, initialSummary, initialList }: { me: { id: number;
         <section className="hidden rounded-2xl border border-dashed border-ink/20 px-6 py-16 text-center text-ink-2 lg:block">
           <p className="font-semibold text-ink">Choose a conversation</p>
           <p className="mt-1">
-            {summary.waiting > 0 ? `${count(summary.waiting)} ${summary.waiting === 1 ? "member is" : "members are"} waiting. The longest wait is at the top.` : "New messages to AI accounts appear on the left."}
+            {summary.waiting > 0 ? `${count(summary.waiting)} ${summary.waiting === 1 ? "member is" : "members are"} waiting. The longest wait is at the top.` : "New messages to managed profiles appear on the left."}
           </p>
         </section>
       ) : (
@@ -260,7 +260,7 @@ function OpenConversation({ id, me, operators, onBack, onChanged }: { id: number
     return <div className="skeleton h-[480px] rounded-2xl" />;
   }
 
-  const personaName = row.persona?.name ?? "the AI account";
+  const personaName = row.persona?.name ?? "the profile";
 
   return (
     <section aria-label={`Conversation with ${row.member?.name ?? "a member"}`} className="rounded-2xl border border-line bg-bg">
@@ -308,7 +308,7 @@ function OpenConversation({ id, me, operators, onBack, onChanged }: { id: number
                   {message.body}
                 </p>
                 <p className="mt-1 px-1 text-[0.75rem] text-ink-3">
-                  {message.from_member ? row.member?.name : `${message.operator?.name ?? "A former operator"} as ${personaName}${message.from_suggestion ? ", from an AI suggestion" : ""}`}
+                  {message.from_member ? row.member?.name : `${message.operator?.name ?? "A former operator"} as ${personaName}${message.from_suggestion ? ", from a suggested draft" : ""}`}
                   , {clock(message.at)}
                 </p>
               </li>
@@ -334,7 +334,7 @@ function OpenConversation({ id, me, operators, onBack, onChanged }: { id: number
               placeholder="Write the answer the member will read"
               className="w-full rounded-xl border border-ink/15 bg-bg px-3.5 py-2.5 text-ink placeholder:text-ink-3 focus:border-link focus:shadow-[0_0_0_1px_var(--link)] focus:outline-none"
             />
-            {suggested !== null ? <p className="mt-1 text-[0.8125rem] text-ink-3">This draft was written by AI. Read it, and change anything that is not right, before you send it.</p> : null}
+            {suggested !== null ? <p className="mt-1 text-[0.8125rem] text-ink-3">This is a suggested draft. Read it, and change anything that is not right, before you send it.</p> : null}
             <div className="mt-3 flex flex-wrap items-center gap-2.5">
               <Button onClick={reply} disabled={busy !== null || text.trim() === ""}>
                 {busy === "reply" ? "Sending…" : "Send reply"}
@@ -349,7 +349,7 @@ function OpenConversation({ id, me, operators, onBack, onChanged }: { id: number
                 </Button>
               ) : null}
             </div>
-            <p className="mt-3 text-[0.8125rem] leading-relaxed text-ink-3">The member sees your reply coming from {personaName}, marked “Human-assisted reply”. Your name is not shown to them.</p>
+            <p className="mt-3 text-[0.8125rem] leading-relaxed text-ink-3">The member sees your reply coming from {personaName}, and is told on that page that the team answers these messages. Your name is not shown to them.</p>
           </div>
         </div>
 

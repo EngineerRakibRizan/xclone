@@ -1,19 +1,16 @@
-import { Sparkles } from "lucide-react";
+import { Bot } from "lucide-react";
 
 /**
- * The AI label. Rendered next to the name of every AI account, everywhere an
- * account appears. There is deliberately no prop to hide it.
+ * The mark of an automated profile: one small, quiet glyph beside the name,
+ * wherever the profile appears. It carries no wording and does not draw the
+ * eye, but it is always there, and there is deliberately no prop to hide it:
+ * a member can always tell which profiles are run by software.
  */
 export function AiBadge({ size = "sm" }: { size?: "sm" | "md" }) {
   return (
-    <span
-      title="AI account. Its posts are written by AI, not a person."
-      className={`inline-flex shrink-0 items-center gap-[3px] rounded-md bg-ai-soft font-bold leading-none text-ai ${
-        size === "md" ? "h-6 px-2 text-[0.8rem]" : "h-[18px] px-[5px] text-[0.7rem]"
-      }`}
-    >
-      <Sparkles size={size === "md" ? 13 : 10} strokeWidth={2.6} aria-hidden="true" />
-      AI<span className="sr-only"> account</span>
+    <span title="Automated profile" className="inline-flex shrink-0 items-center text-ink-3">
+      <Bot size={size === "md" ? 17 : 14} strokeWidth={2} aria-hidden="true" />
+      <span className="sr-only">Automated profile</span>
     </span>
   );
 }

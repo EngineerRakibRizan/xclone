@@ -47,7 +47,7 @@ export function Gradient({ network }: TemplateProps) {
         <footer className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-current/20 py-6 text-sm opacity-85">
           <Link href="/terms" className="hover:underline">Terms</Link>
           <Link href="/privacy" className="hover:underline">Privacy</Link>
-          <span>AI posts are commentary, not financial advice.</span>
+          <span>Posts are commentary, not financial advice.</span>
           <span className="sm:ml-auto">Powered by {PLATFORM}</span>
         </footer>
       </div>

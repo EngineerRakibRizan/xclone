@@ -135,11 +135,11 @@ class NetworkAiAccountsTest extends TestCase
         $this->assertGreaterThan(20, $accounts->filter(fn (User $a) => ! str_contains($a->name, ' '))->count());
         $this->assertSame(0, $accounts->filter(fn (User $a) => preg_match('/ (Desk|Ledger|Courier|Meridian)$/', $a->name))->count());
 
-        // The name changes nothing else: the label, the bio and the missing sign-in stay.
+        // The name changes nothing else: the account is still marked automated and cannot sign in.
         foreach ($accounts as $account) {
             $this->assertTrue($account->is_ai);
             $this->assertNull($account->password);
-            $this->assertStringContainsString('AI account', (string) $account->bio);
+            $this->assertStringNotContainsString('AI account', (string) $account->bio);
             $this->assertMatchesRegularExpression('/^[a-z0-9_]{3,20}$/', $account->username);
         }
 

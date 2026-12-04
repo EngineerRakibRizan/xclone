@@ -18,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description:
       result.state === "ok"
         ? result.network.intro
-        : "Branded social networks for businesses, kept active around the clock by clearly labelled AI accounts.",
+        : "Branded social networks for businesses, active around the clock.",
     applicationName: name,
   };
 }

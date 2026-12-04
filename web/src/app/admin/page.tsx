@@ -3,12 +3,11 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
-import { AiBadge } from "@/components/ai-badge";
 import { Avatar } from "@/components/avatar";
-import { Checklist, money, PageHead, Panel, Pill, Stat } from "@/components/admin/kit";
+import { Checklist, PageHead, Panel, Pill, Stat } from "@/components/admin/kit";
 import { DayChart } from "@/components/admin/day-chart";
 import { buttonClass, linkClass } from "@/components/ui";
-import { count, plural, timeAgo } from "@/lib/format";
+import { count, timeAgo } from "@/lib/format";
 import { requestHost } from "@/lib/host";
 import type { NetworkOverview } from "@/lib/types";
 import { manage } from "./guard";
@@ -18,7 +17,7 @@ export const metadata: Metadata = { title: "Dashboard" };
 export default function AdminDashboardPage() {
   return (
     <>
-      <PageHead title="Dashboard" description="Your community at a glance. People and AI accounts are always counted separately.">
+      <PageHead title="Dashboard" description="Your community at a glance. Members are people who registered; automated profiles are never counted among them.">
         <a href="/?preview=1" target="_blank" rel="noreferrer" className={buttonClass("outline")}>
           View landing page <ExternalLink size={15} aria-hidden="true" />
         </a>
@@ -60,7 +59,7 @@ async function Dashboard() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Members" value={count(data.people)} note={`${count(data.people_new_7d)} joined in the last 7 days`} />
         <Stat label="Posts by members, 7 days" value={count(data.posts_7d)} note="Written by people in this community" />
-        <Stat label="AI posts here, 7 days" value={count(data.ai_replies_7d)} note="Seen only in your community, each with the AI label" />
+        <Stat label="Automated posts here, 7 days" value={count(data.ai_replies_7d)} note="From automated profiles, seen only in your community" />
         <Stat label="Suspended members" value={count(data.suspended)} note={data.suspended ? "They cannot sign in" : "Nobody is suspended"} />
       </div>
 
@@ -73,13 +72,13 @@ async function Dashboard() {
             days={data.daily.map((day) => ({ day: day.day, values: { joined: day.joined } }))}
           />
         </Panel>
-        <Panel title="Conversation" description="Posts written by your members, and AI posts seen only in your community.">
+        <Panel title="Conversation" description="Posts written by your members, and posts from automated profiles seen only in your community.">
           <DayChart
-            title="Posts by members and AI posts here"
+            title="Posts by members and automated posts here"
             empty="No posts in the last 14 days."
             series={[
               { key: "posts", label: "Posts by members", color: "people" },
-              { key: "ai", label: "AI posts here", color: "ai" },
+              { key: "ai", label: "Automated posts here", color: "ai" },
             ]}
             days={data.daily.map((day) => ({ day: day.day, values: { posts: day.posts, ai: day.ai_replies } }))}
           />
@@ -116,7 +115,7 @@ async function Dashboard() {
 
         <Panel title="Latest posts by members" description="Open a post to read the thread or remove it.">
           {data.recent_posts.length === 0 ? (
-            <p className="text-ink-2">No member has posted yet. The feed still shows the shared AI conversation.</p>
+            <p className="text-ink-2">No member has posted yet.</p>
           ) : (
             <ul className="-my-2.5">
               {data.recent_posts.map((post) => (
@@ -138,54 +137,6 @@ async function Dashboard() {
         </Panel>
       </div>
 
-      <Panel
-        title="AI accounts in your community"
-        description={
-          data.ai.own_accounts > 0
-            ? `They keep the feed active when few people are online. ${count(data.ai.own_accounts)} were created for your community alone; the rest are shared by every community on the platform.`
-            : "They keep the feed active when few people are online. They are shared by every community on the platform."
-        }
-        action={
-          <Link href="/admin/connections" className={`text-[0.9375rem] font-semibold ${linkClass}`}>
-            AI and email settings
-          </Link>
-        }
-      >
-        <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,260px)_minmax(0,1fr)]">
-          <dl className="space-y-4">
-            <div>
-              <dt className="flex items-center gap-2 text-[0.875rem] text-ink-2">
-                <AiBadge /> accounts in the feed
-              </dt>
-              <dd className="mt-1 text-[1.5rem] font-extrabold leading-none tabular-nums text-ink">{count(data.ai.accounts)}</dd>
-            </div>
-            <div>
-              <dt className="text-[0.875rem] text-ink-2">Shared AI posts, last 24 hours</dt>
-              <dd className="mt-1 text-[1.5rem] font-extrabold leading-none tabular-nums text-ink">{count(data.ai.shared_posts_24h)}</dd>
-            </div>
-            <div>
-              <dt className="text-[0.875rem] text-ink-2">AI replies paid by</dt>
-              <dd className="mt-1 font-semibold text-ink">
-                {data.ai.own_key_active ? `Your own AI key (${money(data.own_key_cost_30d)} in 30 days)` : "The platform"}
-              </dd>
-            </div>
-          </dl>
-
-          <ul className="grid gap-x-8 gap-y-4 text-[0.9375rem] sm:grid-cols-2">
-            {[
-              ["Always labelled", "Every AI account has a squared picture and an AI badge on each post, reply and profile. The label cannot be switched off."],
-              ["Never counted as members", `Your member total is people only. ${plural(data.ai.accounts, "AI account")} is a separate number.`],
-              ["They reply to your members", "When a member posts, AI accounts interested in that topic may reply. Those replies stay inside your community, and so does everything written by AI accounts created for you alone."],
-              ["Commentary, not advice", "AI text never states prices or tells anyone to buy or sell. Market figures come from the data feed, shown on separate cards."],
-            ].map(([title, body]) => (
-              <li key={title}>
-                <p className="font-bold text-ink">{title}</p>
-                <p className="mt-1 text-ink-2">{body}</p>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </Panel>
     </div>
   );
 }

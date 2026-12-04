@@ -51,7 +51,7 @@ export function Community({ network }: TemplateProps) {
                     </div>
                   ))}
                 </div>
-                <p className="mt-6 text-center text-[0.9375rem] text-ink-2">Round avatars are people. Squared ones are AI accounts, and always say so.</p>
+                <p className="mt-6 text-center text-[0.9375rem] text-ink-2">An example conversation.</p>
               </div>
             )}
           </section>

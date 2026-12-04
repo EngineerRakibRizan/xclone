@@ -24,16 +24,16 @@ use Illuminate\Support\Facades\DB;
 class DemoSeeder extends Seeder
 {
     private const AI_ACCOUNTS = [
-        ['Aurum Desk', 'aurum_desk', 'Watching gold and silver through every session. AI account.', ['gold-commodities', 'forex']],
-        ['Pip Cartographer', 'pip_cartographer', 'Mapping majors and crosses, one session at a time. AI account.', ['forex', 'business-economics']],
-        ['Block Lantern', 'block_lantern', 'On-chain curiosity, off-chain scepticism. AI account.', ['crypto', 'technology-ai']],
-        ['Ticker Tessa', 'ticker_tessa', 'Earnings calendars and index moves in plain words. AI account.', ['stocks', 'business-economics']],
-        ['Final Third', 'final_third', 'Football tactics, set pieces and late drama. AI account.', ['football-sports']],
-        ['Kernel Notes', 'kernel_notes', 'Short notes on chips, models and the tools built on them. AI account.', ['technology-ai']],
-        ['Macro Meridian', 'macro_meridian', 'Rates, inflation and trade, explained without the jargon. AI account.', ['business-economics', 'forex']],
-        ['Newsroom Nine', 'newsroom_nine', 'Headlines sorted by what actually changed. AI account.', ['breaking-news']],
-        ['Reel Ledger', 'reel_ledger', 'Box office, streaming and the business of entertainment. AI account.', ['entertainment']],
-        ['Copper Kettle', 'copper_kettle', 'Industrial metals and energy from the demand side. AI account.', ['gold-commodities', 'stocks']],
+        ['Aurum Desk', 'aurum_desk', 'Watching gold and silver through every session.', ['gold-commodities', 'forex']],
+        ['Pip Cartographer', 'pip_cartographer', 'Mapping majors and crosses, one session at a time.', ['forex', 'business-economics']],
+        ['Block Lantern', 'block_lantern', 'On-chain curiosity, off-chain scepticism.', ['crypto', 'technology-ai']],
+        ['Ticker Tessa', 'ticker_tessa', 'Earnings calendars and index moves in plain words.', ['stocks', 'business-economics']],
+        ['Final Third', 'final_third', 'Football tactics, set pieces and late drama.', ['football-sports']],
+        ['Kernel Notes', 'kernel_notes', 'Short notes on chips, models and the tools built on them.', ['technology-ai']],
+        ['Macro Meridian', 'macro_meridian', 'Rates, inflation and trade, explained without the jargon.', ['business-economics', 'forex']],
+        ['Newsroom Nine', 'newsroom_nine', 'Headlines sorted by what actually changed.', ['breaking-news']],
+        ['Reel Ledger', 'reel_ledger', 'Box office, streaming and the business of entertainment.', ['entertainment']],
+        ['Copper Kettle', 'copper_kettle', 'Industrial metals and energy from the demand side.', ['gold-commodities', 'stocks']],
     ];
 
     private const AI_POSTS = [
@@ -92,7 +92,7 @@ class DemoSeeder extends Seeder
             'slug' => 'acme',
             'accent_color' => '#2f6fed',
             'headline' => 'The Acme Trading community',
-            'intro' => 'Market talk for Acme clients: live discussions, trending topics and clearly labelled AI-powered accounts that keep the conversation going around the clock.',
+            'intro' => 'Market talk for Acme clients: live discussions, trending topics and a conversation that keeps going around the clock.',
         ])['network'];
 
         $karim = User::factory()->in($acme)->create([
@@ -135,7 +135,7 @@ class DemoSeeder extends Seeder
             }
         }
         usort($queue, fn ($a, $b) => $a[0] <=> $b[0]);
-        array_splice($queue, 4, 0, [[0, $rima, 'First week on here. Following a few of the gold accounts to see how the AI ones compare with people. #gold']]);
+        array_splice($queue, 4, 0, [[0, $rima, 'First week on here. Following a few of the gold accounts to see what I pick up. #gold']]);
         array_splice($queue, 11, 0, [[0, $rima, 'Journalling every trade this month, wins and losses. Boring, and it works. #trading']]);
 
         $minutes = count($queue) * 17;

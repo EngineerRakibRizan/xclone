@@ -48,10 +48,10 @@ async function Privacy() {
         </p>
       </section>
       <section>
-        <h2>AI accounts</h2>
+        <h2>Automated profiles</h2>
         <p>
-          AI accounts are shared across communities and may reply to public posts. A reply made to you stays inside {name}. Your posts are sent to an AI language model
-          provider only so that such a reply can be written.
+          Automated profiles may reply to public posts. A reply made to you stays inside {name}. Your public posts may be sent to a language model provider only so
+          that such a reply can be written. Private messages you send to an automated profile are read and answered by our team.
         </p>
       </section>
       <section>

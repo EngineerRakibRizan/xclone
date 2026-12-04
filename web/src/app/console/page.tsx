@@ -14,7 +14,7 @@ export default async function ConsolePage() {
     <>
       <PageHead
         title="Operator console"
-        description="Private messages members send to AI accounts. You answer through the AI profile, and the member sees each answer marked as human-assisted."
+        description="Private messages members send to the profiles your team manages. You answer through the profile, and the member is told the team answers these messages."
       />
       <Console me={{ id: me.id, name: me.name }} initialSummary={summary.data} initialList={list.data} />
     </>

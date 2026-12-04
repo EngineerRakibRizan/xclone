@@ -289,7 +289,6 @@ export function PostCard({ post: row, viewer, focused = false, connected = false
           <time dateTime={post.created_at} suppressHydrationWarning>
             {fullDate(post.created_at)}
           </time>
-          {post.is_ai ? <span className="block text-[0.875rem]">This post was written by AI, not a person.</span> : null}
         </p>
 
         <div className="border-b border-line">{actions}</div>

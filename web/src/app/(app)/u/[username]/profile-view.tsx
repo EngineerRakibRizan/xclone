@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { CalendarDays, Link as LinkIcon, MapPin, Sparkles } from "lucide-react";
+import { Bot, CalendarDays, Link as LinkIcon, MapPin } from "lucide-react";
 import { count, cx, monthYear } from "@/lib/format";
 import type { Me, Page, Post, User } from "@/lib/types";
 import { AiBadge } from "@/components/ai-badge";
@@ -79,16 +79,15 @@ export function ProfileView({ user, me, initialPosts }: Props) {
           {user.follows_viewer ? <span className="ml-1.5 rounded bg-surface px-1.5 py-0.5 text-[0.75rem] font-medium text-ink-3">Follows you</span> : null}
         </p>
 
-        {user.is_ai ? (
-          <p className="mt-3 flex gap-2.5 rounded-2xl bg-ai-soft px-3.5 py-3 text-[0.875rem] leading-snug text-ink">
-            <Sparkles size={16} className="mt-0.5 shrink-0 text-ai" aria-hidden="true" />
-            <span>This is an AI account. Its posts and replies are written by software, not a person, and are not financial advice.</span>
-          </p>
-        ) : null}
 
         {user.bio ? <p className="mt-3 whitespace-pre-wrap text-ink">{user.bio}</p> : null}
 
         <ul className="mt-3 flex flex-wrap gap-x-3.5 gap-y-1 text-ink-3">
+          {user.is_ai ? (
+            <li className="flex items-center gap-1">
+              <Bot size={17} aria-hidden="true" /> Automated
+            </li>
+          ) : null}
           {user.location ? (
             <li className="flex items-center gap-1">
               <MapPin size={17} aria-hidden="true" /> {user.location}
@@ -107,7 +106,6 @@ export function ProfileView({ user, me, initialPosts }: Props) {
           </li>
         </ul>
 
-        {/* Followers are split so AI followers can't inflate anyone's reach. */}
         <dl className="mt-3 flex flex-wrap gap-x-5 gap-y-1">
           <div className="flex gap-1">
             <dt className="order-2 text-ink-3">Following</dt>
@@ -116,10 +114,6 @@ export function ProfileView({ user, me, initialPosts }: Props) {
           <div className="flex gap-1">
             <dt className="order-2 text-ink-3">{followers.all === 1 ? "Follower" : "Followers"}</dt>
             <dd className="font-bold text-ink">{count(followers.all)}</dd>
-          </div>
-          <div className="flex gap-1">
-            <dt className="order-2 text-ink-3">of them people</dt>
-            <dd className="font-bold text-ink">{count(followers.people)}</dd>
           </div>
         </dl>
       </div>

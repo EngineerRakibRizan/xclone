@@ -99,7 +99,7 @@ export function SignupForm() {
           <Link href="/privacy" className={linkClass}>
             Privacy policy
           </Link>
-          . Some accounts here are AI and are always labelled.
+          .
         </p>
       </form>
     );

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, SendHorizontal, UserRoundCheck } from "lucide-react";
+import { ArrowLeft, SendHorizontal } from "lucide-react";
 import { x, RequestError } from "@/lib/client";
 import { cx, fullDate } from "@/lib/format";
 import type { ConversationPage, DirectMessage } from "@/lib/types";
@@ -15,8 +15,8 @@ const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "num
 
 /**
  * One conversation. New messages are fetched every few seconds while the
- * page is in view. With an AI account, the page says plainly that the
- * community's team reads and answers, and each such answer is marked.
+ * page is in view. With an automated profile, the page says plainly that
+ * the community's team reads and answers the messages.
  */
 export function Thread({ initial }: { initial: ConversationPage }) {
   const conversation = initial.data;
@@ -101,8 +101,8 @@ export function Thread({ initial }: { initial: ConversationPage }) {
       </header>
 
       {conversation.assisted ? (
-        <p className="border-b border-line bg-ai-soft px-4 py-3 text-[0.9375rem] leading-snug text-ink">
-          <strong className="font-semibold">{peer.name} is an AI account.</strong> Messages you send here are read and answered by the <BrandName fallback="community" /> team. Each of their replies is marked.
+        <p className="border-b border-line px-4 py-2.5 text-[0.875rem] leading-snug text-ink-3">
+          Messages here are read and answered by the <BrandName fallback="community" /> team.
         </p>
       ) : null}
 
@@ -131,12 +131,6 @@ export function Thread({ initial }: { initial: ConversationPage }) {
                   {message.body}
                 </p>
                 <p className="mt-1 flex items-center gap-1.5 px-1 text-[0.75rem] text-ink-3">
-                  {message.human_assisted ? (
-                    <span className="flex items-center gap-1 font-semibold text-ink-2">
-                      <UserRoundCheck size={13} aria-hidden="true" />
-                      Human-assisted reply
-                    </span>
-                  ) : null}
                   <span>{clock(message.at)}</span>
                 </p>
               </li>

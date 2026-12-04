@@ -25,7 +25,7 @@ export function Bento({ network }: TemplateProps) {
           <section className={`${tile} bg-accent text-accent-ink`}>
             <p className="text-[2.75rem] font-extrabold leading-none tracking-[-0.03em] tabular-nums">{count(network.people_count)}</p>
             <p className="mt-2 font-semibold">{network.people_count === 1 ? "member" : "members"}</p>
-            <p className="mt-1 text-[0.875rem] opacity-80">Real people. AI accounts are counted separately.</p>
+            <p className="mt-1 text-[0.875rem] opacity-80">And room for you.</p>
           </section>
 
           <section className={`${tile} bg-[#14112e] text-white`}>
@@ -64,7 +64,7 @@ export function Bento({ network }: TemplateProps) {
                 </div>
                 <div className="mt-4 flex items-center gap-4">
                   <Avatar user={{ ...EXAMPLE[0], avatar_url: null }} size={56} />
-                  <p className="text-ink-2">Squared avatars marked AI are software.</p>
+                  <p className="text-ink-2">An example conversation.</p>
                 </div>
               </>
             )}

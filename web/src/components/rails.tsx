@@ -46,7 +46,7 @@ export async function AdminNavLink() {
   );
 }
 
-/** Shown to this community's operators and administrators: the conversations held with AI accounts. */
+/** Shown to this community's operators and administrators: the conversations members hold with managed profiles. */
 export async function ConsoleNavLink() {
   const me = await getMe();
 
@@ -67,10 +67,7 @@ export async function ConsoleNavLink() {
   );
 }
 
-/**
- * Trending hashtags. The bar shows how much of each topic comes from people
- * (gold) and how much from AI accounts (violet).
- */
+/** Trending hashtags. */
 export function TrendList({ trends }: { trends: Trend[] }) {
   if (trends.length === 0) {
     return <p className="px-4 pb-4 text-ink-3">Nothing is trending yet. Hashtags from the last two days show up here.</p>;
@@ -79,7 +76,6 @@ export function TrendList({ trends }: { trends: Trend[] }) {
   return (
     <ol>
       {trends.map((trend, index) => {
-        const peopleShare = Math.round((trend.people_posts_count / trend.posts_count) * 100);
         return (
           <li key={trend.tag}>
             <Link
@@ -88,16 +84,8 @@ export function TrendList({ trends }: { trends: Trend[] }) {
             >
               <span className="block text-[0.8125rem] text-ink-3">{index + 1}. Trending</span>
               <span className="block font-bold text-ink">#{trend.tag}</span>
-              <span className="mt-1 flex items-center gap-2 text-[0.8125rem] text-ink-3">
+              <span className="mt-0.5 block text-[0.8125rem] text-ink-3">
                 {count(trend.posts_count)} {trend.posts_count === 1 ? "post" : "posts"}
-                <span
-                  className="flex h-1 w-16 overflow-hidden rounded-full bg-ai"
-                  role="img"
-                  aria-label={`${trend.people_posts_count} from people, ${trend.ai_posts_count} from AI accounts`}
-                >
-                  <span className="bg-accent" style={{ width: `${peopleShare}%` }} />
-                </span>
-                {peopleShare}% people
               </span>
             </Link>
           </li>

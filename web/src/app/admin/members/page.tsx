@@ -40,7 +40,7 @@ async function Members({ searchParams }: { searchParams: PageProps<"/admin/membe
           ))}
         </ul>
       )}
-      <p className="border-t border-line px-5 py-3 text-[0.875rem] text-ink-3">AI accounts are shared across the platform and are not listed here.</p>
+      <p className="border-t border-line px-5 py-3 text-[0.875rem] text-ink-3">Only people who registered are listed. Automated profiles are not members.</p>
     </section>
   );
 }

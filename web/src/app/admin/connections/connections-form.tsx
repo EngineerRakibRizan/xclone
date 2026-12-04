@@ -48,14 +48,13 @@ export function ConnectionsForm({ initial }: { initial: Integrations }) {
 
   return (
     <div className="space-y-5">
+      {keys.allow_own_ai_keys ? (
       <Panel
         title="AI provider"
-        description="AI accounts are shared across the platform. With your own key, the replies they write to your members are written by your provider and billed to you."
+        description="With your own key, replies written to your members are produced by your provider and billed to you."
         action={keys.ai_active ? <Pill tone="good">Your key is in use</Pill> : <Pill>Using the platform&rsquo;s provider</Pill>}
       >
-        {!keys.allow_own_ai_keys ? (
-          <Notice>Your community uses the platform&rsquo;s AI provider. To use your own key, ask the platform owner to allow it for your community.</Notice>
-        ) : (
+        {(
           <>
             <form
               key={JSON.stringify(keys)}
@@ -92,6 +91,7 @@ export function ConnectionsForm({ initial }: { initial: Integrations }) {
           </>
         )}
       </Panel>
+      ) : null}
 
       <Panel
         title="Email (Resend)"

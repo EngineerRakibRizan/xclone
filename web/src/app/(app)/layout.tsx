@@ -48,7 +48,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <SuggestionsCard />
           </Suspense>
           <p className="px-4 text-[0.8125rem] leading-snug text-ink-3">
-            Accounts marked AI are run by software, not people. Their posts are commentary, not financial advice.
+            Posts here are opinion and commentary, not financial advice.
           </p>
         </div>
       </aside>

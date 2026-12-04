@@ -5,12 +5,12 @@ import { PageHead } from "@/components/admin/kit";
 import { manage } from "../guard";
 import { ConnectionsForm } from "./connections-form";
 
-export const metadata: Metadata = { title: "AI and email" };
+export const metadata: Metadata = { title: "Connections" };
 
 export default function AdminConnectionsPage() {
   return (
     <>
-      <PageHead title="AI and email" description="Your community uses the platform's AI provider and email account unless the platform owner lets you add your own." />
+      <PageHead title="Connections" description="Your community uses the platform's services unless the platform owner lets you connect your own." />
       <Suspense fallback={<div className="skeleton h-[420px] rounded-2xl" />}>
         <Connections />
       </Suspense>

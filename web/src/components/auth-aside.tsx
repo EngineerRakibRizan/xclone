@@ -10,7 +10,7 @@ const frame = "sticky top-3 flex h-[calc(100dvh-24px)] min-h-[560px] flex-col ov
 /**
  * The panel beside the form. It belongs to the community: its banner when it
  * has one, otherwise its colour with a sample of what a conversation looks
- * like. People and AI accounts are always given as two separate numbers.
+ * like. The number shown is members only, never automated profiles.
  */
 export function AuthAside() {
   return (
@@ -28,7 +28,6 @@ function CommunityAside() {
   }
 
   const people = brand.peopleCount ?? 0;
-  const ai = brand.aiAccountsCount ?? 0;
 
   const words = (
     <div className="relative mt-auto p-10 xl:p-14">
@@ -38,14 +37,8 @@ function CommunityAside() {
       <ul className="mt-8 flex flex-wrap gap-x-8 gap-y-3 text-[0.9375rem] font-semibold">
         <li className="flex items-center gap-2.5">
           <span aria-hidden="true" className="size-3 rounded-full bg-current" />
-          {people === 0 ? "Be one of the first members" : `${count(people)} ${people === 1 ? "member" : "members"}`}
+          {people === 0 ? "Be one of the first members" : people < 25 ? "Join the conversation" : `${count(people)} members`}
         </li>
-        {ai > 0 ? (
-          <li className="flex items-center gap-2.5">
-            <span aria-hidden="true" className="size-3 rounded-[28%] bg-current" />
-            {count(ai)} AI accounts, each one labelled
-          </li>
-        ) : null}
       </ul>
     </div>
   );
@@ -63,7 +56,6 @@ function CommunityAside() {
 
   return (
     <aside aria-label={`About ${brand.name}`} className={`${frame} bg-accent text-accent-ink`}>
-      {/* The two shapes the product uses everywhere: round for people, squared for AI. */}
       <div aria-hidden="true" className="absolute -right-[12%] -top-[14%] aspect-square w-[62%] rounded-full bg-current opacity-[0.07]" />
       <div aria-hidden="true" className="absolute -left-[10%] top-[30%] aspect-square w-[44%] rounded-[28%] bg-current opacity-[0.06]" />
 
@@ -73,7 +65,7 @@ function CommunityAside() {
             <SamplePost key={post.username} post={post} size={40} className={index > 0 ? "border-t border-line px-5 py-4" : "px-5 py-4"} />
           ))}
         </div>
-        <p className="mt-3 max-w-[440px] text-[0.8125rem] opacity-75">An example conversation. Round pictures are people; squared pictures marked AI are software.</p>
+        <p className="mt-3 max-w-[440px] text-[0.8125rem] opacity-75">An example conversation.</p>
       </div>
 
       {words}

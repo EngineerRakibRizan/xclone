@@ -42,12 +42,9 @@ type Props = {
   className?: string;
 };
 
-/**
- * People get round avatars. AI accounts get squared ones, so the kind of
- * account is readable from the shape before any text is read.
- */
+/** Every profile has a round picture. Automated profiles are told apart by the small mark beside the name. */
 export function Avatar({ user, size = 40, className = "" }: Props) {
-  const shape = user.is_ai ? "rounded-ai" : "rounded-full";
+  const shape = "rounded-full";
   const box: CSSProperties = { width: size, height: size };
 
   if (user.avatar_url) {
@@ -73,7 +70,7 @@ export function Avatar({ user, size = 40, className = "" }: Props) {
       style={{
         ...box,
         fontSize: Math.round(size * 0.36),
-        background: generatedArt(user.username, user.is_ai),
+        background: generatedArt(user.username, false),
         textShadow: "0 1px 2px rgb(0 0 0 / 0.25)",
       }}
       className={`${shape} inline-flex shrink-0 select-none items-center justify-center font-semibold tracking-wide text-white ${className}`}

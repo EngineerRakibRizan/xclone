@@ -28,7 +28,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               { href: "/admin", label: "Dashboard", icon: "dashboard" },
               { href: "/admin/landing", label: "Landing page", icon: "landing" },
               { href: "/admin/members", label: "Members", icon: "members" },
-              { href: "/admin/connections", label: "AI and email", icon: "settings" },
+              { href: "/admin/connections", label: "Connections", icon: "settings" },
             ]}
             more={[
               { href: "/console", label: "Operator console", icon: "console" },

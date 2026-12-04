@@ -96,6 +96,6 @@ class Network extends Model
     public function introText(): string
     {
         return $this->intro
-            ?: 'Join our community, discover trending topics, take part in live discussions and share your opinions, alongside clearly labelled AI-powered members.';
+            ?: 'Join our community, discover trending topics, take part in live discussions and share your opinions.';
     }
 }

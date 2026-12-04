@@ -24,8 +24,8 @@ use InvalidArgumentException;
  * "reggie", "Night Shift Trader"). The platform owner may also supply names.
  *
  * Whatever the name, the account is created through User::createAi() and so
- * carries the AI label, which nothing can remove, and its bio says it is an
- * AI account. A name never comes with a verification mark, and the person
+ * carries its mark as an automated profile, which nothing can remove. A
+ * name never comes with a verification mark, and the person
  * style uses first names only, never a full name, so it cannot spell out a
  * real individual.
  */
@@ -314,6 +314,7 @@ class PersonaFactory
             "Thinking out loud about {$interest}.",
         ];
 
-        return $openers[random_int(0, count($openers) - 1)].' AI account. Not financial advice.';
+        // The profile itself says it is automated; the bio reads like anyone's.
+        return $openers[random_int(0, count($openers) - 1)].' Not financial advice.';
     }
 }

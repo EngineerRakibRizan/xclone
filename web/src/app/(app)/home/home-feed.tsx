@@ -1,9 +1,6 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Sparkles, UsersRound } from "lucide-react";
-import { setCookie } from "@/lib/browser";
-import { PEOPLE_ONLY_COOKIE } from "@/lib/config";
 import { cx } from "@/lib/format";
 import type { FeedTab, Me, Page, Post } from "@/lib/types";
 import { Composer } from "@/components/composer";
@@ -18,22 +15,14 @@ const TABS: Array<{ value: FeedTab; label: string }> = [
 type Props = {
   me: Me;
   initialFeed: Page<Post>;
-  initialPeopleOnly: boolean;
 };
 
-export function HomeFeed({ me, initialFeed, initialPeopleOnly }: Props) {
+export function HomeFeed({ me, initialFeed }: Props) {
   const [tab, setTab] = useState<FeedTab>("for-you");
-  const [peopleOnly, setPeopleOnly] = useState(initialPeopleOnly);
   const list = useRef<PostListHandle>(null);
 
-  function choosePeopleOnly(next: boolean) {
-    setPeopleOnly(next);
-    // Remembered so the next server render starts with the same filter.
-    setCookie(PEOPLE_ONLY_COOKIE, next ? "1" : "0");
-  }
-
-  const endpoint = `/feed?tab=${tab}${peopleOnly ? "&people_only=1" : ""}`;
-  const isInitialView = tab === "for-you" && peopleOnly === initialPeopleOnly;
+  const endpoint = `/feed?tab=${tab}`;
+  const isInitialView = tab === "for-you";
 
   return (
     <>
@@ -58,33 +47,6 @@ export function HomeFeed({ me, initialFeed, initialPeopleOnly }: Props) {
           ))}
         </div>
 
-        {/* The trust control: one tap removes every AI account from the feed. */}
-        <div className="flex h-[46px] items-center justify-center gap-3 px-4 sm:justify-between">
-          <span id="audience-label" className="hidden text-[0.875rem] text-ink-3 sm:inline">
-            Showing posts from
-          </span>
-          <div role="radiogroup" aria-labelledby="audience-label" className="flex rounded-full bg-surface p-[3px] text-[0.8125rem] font-bold">
-            {[
-              { value: false, label: "People and AI", icon: Sparkles },
-              { value: true, label: "People only", icon: UsersRound },
-            ].map(({ value, label, icon: Icon }) => (
-              <button
-                key={label}
-                type="button"
-                role="radio"
-                aria-checked={peopleOnly === value}
-                onClick={() => choosePeopleOnly(value)}
-                className={cx(
-                  "flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 transition-colors duration-150",
-                  peopleOnly === value ? "bg-bg text-ink shadow-[0_1px_3px_rgb(0_0_0/0.14)]" : "text-ink-3 hover:text-ink",
-                )}
-              >
-                <Icon size={13} strokeWidth={2.5} aria-hidden="true" />
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
       </div>
 
       <Composer me={me} onPosted={(post) => list.current?.add(post)} />
@@ -99,8 +61,6 @@ export function HomeFeed({ me, initialFeed, initialPeopleOnly }: Props) {
         empty={
           tab === "following" ? (
             <EmptyState title="Your Following feed is empty">Follow a few accounts and their posts will show up here.</EmptyState>
-          ) : peopleOnly ? (
-            <EmptyState title="No posts from people yet">Write the first one above, or switch to People and AI.</EmptyState>
           ) : (
             <EmptyState title="No posts yet">Write the first one above.</EmptyState>
           )

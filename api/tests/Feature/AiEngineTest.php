@@ -597,7 +597,7 @@ class AiEngineTest extends TestCase
 
         $one = $created->first();
         $this->assertTrue($one->interests()->exists());
-        $this->assertStringContainsString('AI account', $one->bio);
+        $this->assertStringNotContainsString('AI account', $one->bio);
         $this->assertMatchesRegularExpression('/^[a-z0-9_]{3,20}$/', $one->username);
 
         $this->postJson('/api/v1/auth/login', ['login' => $one->username, 'password' => 'password'])->assertUnprocessable();
