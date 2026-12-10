@@ -203,6 +203,8 @@ class PersonaFactory
                         // What it mostly does, and how it tends to see things.
                         'role' => $role,
                         'outlook' => Behaviour::pickOutlook(),
+                        // How it types: casing, length, emoji, shorthand, hashtags and a quirk.
+                        'habits' => Habits::pick(),
                         'actions_per_day' => $actionsPerDay,
                         // Hours are UTC. Spread so some accounts are awake at any time.
                         'active_from' => random_int(0, 23),

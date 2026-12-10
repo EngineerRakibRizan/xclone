@@ -352,6 +352,14 @@ class TemplateGenerator implements TextGenerator
 
     public function generate(GenerationRequest $request): GenerationResult
     {
+        $result = $this->write($request);
+
+        // A member of staff reads a drafted message, so that stays as written.
+        return $request->message !== null ? $result : new GenerationResult(\App\Ai\Persona\Habits::apply($result->text, $request->persona));
+    }
+
+    private function write(GenerationRequest $request): GenerationResult
+    {
         if ($request->message !== null) {
             return new GenerationResult(self::pick(self::DIRECT_REPLIES));
         }

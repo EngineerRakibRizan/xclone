@@ -3,6 +3,7 @@
 namespace App\Ai\Text;
 
 use App\Ai\Persona\Behaviour;
+use App\Ai\Persona\Habits;
 use App\Models\Event;
 use App\Models\Interest;
 
@@ -27,7 +28,8 @@ class Prompts
         Write one post in the account's voice. Output only the post text, with no quotation marks, preamble or explanation.
 
         Hard rules:
-        - Plain text, under 260 characters. At most two hashtags, at the end, and only if the request asks for one.
+        - Plain text, under 260 characters. At most two hashtags, at the end, and only if the request asks for one. Emoji only if the account's writing habits say so.
+        - Follow the account's writing habits exactly, even where they break the rules of good writing (lower case, a missing full stop, shorthand, fragments). They are what makes one account sound unlike the next. Do not add habits the account does not have.
         - Write the way people post: no headings, no lists, no sign-off, and never start with "As a" or by restating the request.
         - Sound like someone typing a thought between other things, not like marketing copy, a press release or documentation. Everyday words, contractions, the odd sentence fragment. One idea per post.
         - The post is about the topic, never about the account. Say nothing about being an AI, a model or a system, and nothing about processing, analysing, learning from or being trained on anything. No "we" for yourself.
@@ -51,6 +53,7 @@ class Prompts
             'Account name: '.$request->persona->name,
             'Voice: '.($profile['tone'] ?? 'measured').'. '.($profile['style'] ?? 'Short, clear sentences.'),
             'Outlook: '.Behaviour::OUTLOOKS[Behaviour::outlookOf($request->persona)],
+            'Writing habits: '.Habits::describe($request->persona),
             'Language: '.($profile['language'] ?? 'en'),
             'Topic area: '.str_replace('-', ' ', $request->interest),
         ];
@@ -79,8 +82,10 @@ class Prompts
             $lines[] = self::describe($request->event);
             if ($request->kind === 'question') {
                 $lines[] = 'Make it a question to other readers about what this could mean, without adding any facts of your own. End with a question mark.';
+            } else {
+                $lines[] = 'Form: '.self::REACTIONS[random_int(0, count(self::REACTIONS) - 1)].'.';
             }
-            $lines[] = self::shape();
+            $lines[] = self::shape($request);
         } elseif ($request->trend !== null) {
             $lines[] = '';
             $lines[] = 'People here are posting with the hashtag #'.$request->trend.'. Write a short post that joins that conversation from the angle of your topic area, and end it with #'.$request->trend.'. You know nothing about why it is popular: do not guess at events, names or facts behind it.';
@@ -88,8 +93,11 @@ class Prompts
             $lines[] = '';
             $lines[] = self::KINDS[$request->kind] ?? self::KINDS['opinion'];
             $lines[] = 'Angle: '.self::ANGLES[random_int(0, count(self::ANGLES) - 1)].'.';
+            if (($request->kind ?? 'opinion') === 'opinion') {
+                $lines[] = 'Form: '.self::FORMS[random_int(0, count(self::FORMS) - 1)].'.';
+            }
             $lines[] = 'It should make sense on any day, without referring to current events.';
-            $lines[] = self::shape();
+            $lines[] = self::shape($request);
         }
 
         return implode("\n", $lines);
@@ -121,13 +129,24 @@ class Prompts
         'what a healthy routine looks like', 'what you would tell someone starting today',
     ];
 
-    /** Varies length and hashtags, the way a real timeline varies. */
-    private static function shape(): string
-    {
-        $length = ['Keep it to one short sentence.', 'One or two sentences.', 'Two or three sentences.'][random_int(0, 2)];
-        $tags = random_int(1, 100) <= 40 ? 'End with one relevant hashtag.' : 'No hashtags.';
+    /** The shapes short posts take on any timeline. */
+    private const FORMS = [
+        'a blunt one-line take', 'a thought that starts mid-conversation, as if continuing a chat', 'a short rule of thumb',
+        'a dry or wry remark', 'two things people mix up, and the difference', 'a casual reminder to anyone who needs it',
+        'pushing back on something people keep saying', 'a small detail you noticed that others skip past',
+        'a comparison with something from everyday life', 'thinking out loud, not fully decided',
+    ];
 
-        return $length.' '.$tags;
+    /** The shapes a reaction to news or a market move takes. */
+    private const REACTIONS = [
+        'an instant reaction in a few words', 'what you would watch next because of it', 'a dry remark about it',
+        'why you are not surprised, or why you are', 'a calm note that it is early to read much into it', 'the one question it leaves open',
+    ];
+
+    /** Length around the account's usual, and a hashtag only as often as the account uses them. */
+    private static function shape(GenerationRequest $request): string
+    {
+        return Habits::lengthFor($request->persona).' '.(Habits::wantsHashtag($request->persona) ? 'End with one relevant hashtag.' : 'No hashtags.');
     }
 
     /** Words only: direction and rough size, never the figure. */

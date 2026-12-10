@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Ai\Persona\Behaviour;
+use App\Ai\Persona\Habits;
 use App\Ai\Persona\PersonaFactory;
 use App\Ai\PersonaActions;
 use App\Ai\Text\GenerationRequest;
@@ -211,5 +212,66 @@ class LivelyFeedTest extends TestCase
         }
 
         $this->assertSame((int) config('ai.planner.max_ai_replies_per_post'), Post::query()->where('reply_to_id', $post->id)->count());
+    }
+
+    // --- Writing habits ------------------------------------------------------------
+
+    public function test_profiles_type_differently_from_one_another_and_the_same_way_every_time(): void
+    {
+        $profiles = app(PersonaFactory::class)->create(200);
+        $habits = $profiles->map(fn (User $u) => Habits::of($u));
+
+        // Every habit shows several of its choices across the crowd.
+        foreach (['casing', 'length', 'emoji', 'shorthand', 'hashtags', 'quirk'] as $habit) {
+            $this->assertGreaterThanOrEqual(3, $habits->pluck($habit)->unique()->count(), $habit);
+        }
+        // Few profiles type exactly alike.
+        $this->assertGreaterThan(80, $habits->map(fn ($h) => implode('|', $h))->unique()->count());
+        // Most people use capitals, and most never use emoji or hashtags.
+        $this->assertGreaterThan(80, $habits->where('casing', 'standard')->count());
+        $this->assertGreaterThan(80, $habits->where('emoji', 'never')->count());
+
+        // A profile keeps its habits, and one made before habits existed gets a stable set.
+        $one = $profiles->first();
+        $this->assertSame(Habits::of($one), Habits::of($one->fresh()));
+        $old = $this->persona();
+        $this->assertSame(Habits::of($old), Habits::of($old->fresh()));
+    }
+
+    public function test_the_writer_is_given_the_profiles_habits(): void
+    {
+        $quiet = $this->persona(['habits' => ['casing' => 'lowercase', 'length' => 'terse', 'emoji' => 'never', 'shorthand' => 'some', 'hashtags' => 'never', 'quirk' => 'ellipsis']]);
+        $loud = $this->persona(['habits' => ['casing' => 'standard', 'length' => 'long', 'emoji' => 'often', 'shorthand' => 'none', 'hashtags' => 'often', 'quirk' => 'emphasis']]);
+
+        $prompt = Prompts::user(new GenerationRequest($quiet, 'forex', kind: 'opinion'));
+        $this->assertStringContainsString('Writing habits:', $prompt);
+        $this->assertStringContainsString('lower case', $prompt);
+        $this->assertStringContainsString('Never uses emoji', $prompt);
+        $this->assertStringContainsString('three dots', $prompt);
+        $this->assertStringContainsString('Form: ', $prompt);
+        $this->assertStringContainsString('Follow the account\'s writing habits exactly', Prompts::system());
+
+        // An account that never uses hashtags is never asked for one; one that often does, usually is.
+        $asked = fn (User $u) => collect(range(1, 60))->filter(fn () => str_contains(Prompts::user(new GenerationRequest($u, 'forex', kind: 'opinion')), 'End with one relevant hashtag'))->count();
+        $this->assertSame(0, $asked($quiet));
+        $this->assertGreaterThan(25, $asked($loud));
+        $this->assertStringContainsString('ONE word in capitals', Prompts::user(new GenerationRequest($loud, 'forex', kind: 'opinion')));
+    }
+
+    public function test_the_built_in_writer_keeps_to_a_lower_case_profiles_casing(): void
+    {
+        $lower = $this->persona(['habits' => ['casing' => 'lowercase']]);
+        $writer = new TemplateGenerator;
+
+        foreach (range(1, 15) as $i) {
+            $text = $writer->generate(new GenerationRequest($lower, 'stocks', kind: 'opinion'))->text;
+            $body = trim(preg_replace('/#\w+/', '', $text));
+
+            $this->assertSame(mb_strtolower($body), $body);
+            $this->assertStringEndsNotWith('.', $body);
+        }
+
+        $this->assertSame('Agreed. It holds.', Habits::apply('Agreed. It holds.', $this->persona(['habits' => ['casing' => 'standard']])));
+        $this->assertSame('agreed. it holds #Forex', Habits::apply('Agreed. It holds. #Forex', $lower));
     }
 }

@@ -448,7 +448,9 @@ class AiEngineTest extends TestCase
         $this->assertSame($event->id, $post->event_id);
         // One of the neutral lines (each is checked against the safety gate above).
         $neutral = (new ReflectionClass(TemplateGenerator::class))->getConstant('POLITICS_NEWS');
-        $this->assertContains(trim(str_replace('#worldnews', '', $post->body)), $neutral);
+        // The account's own typing habits (lower case, no final full stop) may apply; the words may not change.
+        $plain = fn (string $line) => rtrim(mb_strtolower(trim($line)), '.');
+        $this->assertContains($plain(str_replace('#worldnews', '', $post->body)), array_map($plain, $neutral));
 
         // The model is told to stay neutral.
         $prompt = Prompts::user(new GenerationRequest($persona, Interest::POLITICS, $event));
