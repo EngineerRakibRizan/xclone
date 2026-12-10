@@ -6,12 +6,12 @@ import { useEffect, useState } from "react";
 import { x, RequestError } from "@/lib/client";
 import { cx, timeAgo } from "@/lib/format";
 import type { ConversationSummary } from "@/lib/types";
-import { AiBadge } from "@/components/ai-badge";
+import { AccountMark } from "@/components/ai-badge";
 import { Avatar } from "@/components/avatar";
 import { Button, EmptyState } from "@/components/ui";
 
 /** The member's conversations, newest first, refreshed while the page is open. */
-export function ConversationList({ initial }: { initial: ConversationSummary[] }) {
+export function ConversationList({ initial, team = null }: { initial: ConversationSummary[]; team?: { name: string; username: string; avatar_url: string | null } | null }) {
   const router = useRouter();
   const [list, setList] = useState(initial);
   const [username, setUsername] = useState("");
@@ -28,12 +28,12 @@ export function ConversationList({ initial }: { initial: ConversationSummary[] }
     return () => window.clearInterval(timer);
   }, []);
 
-  async function start(event: React.FormEvent) {
-    event.preventDefault();
+  async function start(event: React.FormEvent | null, to = username.trim()) {
+    event?.preventDefault();
     setBusy(true);
     setProblem(null);
     try {
-      const { data } = await x<{ data: { id: number } }>("/conversations", { method: "POST", body: { username: username.trim() } });
+      const { data } = await x<{ data: { id: number } }>("/conversations", { method: "POST", body: { username: to } });
       router.push(`/messages/${data.id}`);
     } catch (caught) {
       const failure = caught instanceof RequestError ? caught : null;
@@ -44,6 +44,20 @@ export function ConversationList({ initial }: { initial: ConversationSummary[] }
 
   return (
     <>
+      {team && !list.some((conversation) => conversation.with.username === team.username) ? (
+        <button
+          type="button"
+          onClick={() => start(null, team.username)}
+          disabled={busy}
+          className="flex w-full items-center gap-3 border-b border-line px-4 py-3 text-left transition-colors hover:bg-ink/[0.03]"
+        >
+          <Avatar user={{ name: team.name, username: team.username, avatar_url: team.avatar_url, is_ai: false }} size={44} />
+          <span className="min-w-0">
+            <span className="block font-bold text-ink">Message the {team.name} team</span>
+            <span className="block text-[0.9375rem] text-ink-2">Questions, account help or feedback. A member of the team answers here.</span>
+          </span>
+        </button>
+      ) : null}
       <form onSubmit={start} className="border-b border-line px-4 py-3">
         <label htmlFor="new-message" className="mb-1.5 block text-[0.875rem] font-semibold text-ink">
           New message
@@ -83,7 +97,7 @@ export function ConversationList({ initial }: { initial: ConversationSummary[] }
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5">
                     <span className={cx("truncate text-ink", conversation.unread ? "font-extrabold" : "font-bold")}>{conversation.with.name}</span>
-                    {conversation.with.is_ai ? <AiBadge /> : null}
+                    <AccountMark user={conversation.with} />
                     {conversation.last_message ? <span className="ml-auto shrink-0 text-[0.875rem] text-ink-3">{timeAgo(conversation.last_message.at)}</span> : null}
                   </span>
                   <span className="flex items-center gap-2">

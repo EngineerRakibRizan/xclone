@@ -41,7 +41,7 @@ class ConsoleController extends Controller
             'all' => $this->assisted()->count(),
             'oldest_waiting_since' => $this->assisted()->min('waiting_since'),
             'operators' => $this->operators()->map(fn (User $user) => self::person($user)),
-            'personas' => User::query()->where('is_ai', true)
+            'personas' => User::query()->where(fn ($q) => $q->where('is_ai', true)->orWhere('is_official', true))
                 ->whereIn('id', $this->assisted()->select('persona_id'))->orderBy('name')->get()
                 ->map(fn (User $user) => self::person($user)),
         ]]);
@@ -178,7 +178,7 @@ class ConsoleController extends Controller
     /** @return array<string, mixed> */
     private static function person(User $user): array
     {
-        return ['id' => $user->id, 'name' => $user->name, 'username' => $user->username, 'is_ai' => (bool) $user->is_ai, 'avatar_url' => $user->avatarUrl()];
+        return ['id' => $user->id, 'name' => $user->name, 'username' => $user->username, 'is_ai' => (bool) $user->is_ai, 'is_official' => (bool) $user->is_official, 'avatar_url' => $user->avatarUrl()];
     }
 
     /** @return array<string, mixed> */

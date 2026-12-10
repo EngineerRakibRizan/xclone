@@ -37,9 +37,16 @@ class Messenger
     /** Finds the conversation between the two, or starts it. */
     public function open(User $from, User $to): Conversation
     {
-        if ($from->is_ai) {
+        if ($from->is_ai || $from->is_official) {
             $this->refuse('AI accounts do not start conversations.');
         }
+
+        if ($to->is_hidden) {
+            abort(404);
+        }
+
+        // Answered by the business's staff from the console.
+        $assisted = $to->is_ai || $to->is_official;
 
         if ($from->id === $to->id) {
             $this->refuse('You cannot message yourself.');
@@ -73,8 +80,8 @@ class Messenger
             'network_id' => $from->network_id,
             'user_one_id' => $one,
             'user_two_id' => $two,
-            'persona_id' => $to->is_ai ? $to->id : null,
-            'member_id' => $to->is_ai ? $from->id : null,
+            'persona_id' => $assisted ? $to->id : null,
+            'member_id' => $assisted ? $from->id : null,
         ]);
     }
 

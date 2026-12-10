@@ -4,6 +4,8 @@ export type User = {
   username: string;
   /** Always present. The UI must show the AI label whenever this is true. */
   is_ai: boolean;
+  /** The business's own account, run by its staff. */
+  is_official?: boolean;
   bio: string | null;
   location: string | null;
   website: string | null;
@@ -87,7 +89,54 @@ export type Post = {
 export type Page<T> = {
   data: T[];
   meta: { next_cursor: string | null };
+  /** The business's pinned announcement, on the first page of the feed. */
+  pinned?: T | null;
 };
+
+/** What a business's team sees and does in its own dashboard. */
+export type StaffAccount = { id: number; name: string; username: string; avatar_url: string | null; is_official: boolean; is_ai: boolean; role: string; suspended: boolean };
+
+export type StaffPost = {
+  id: number;
+  body: string;
+  is_reply: boolean;
+  reply_to_id: number | null;
+  created_at: string;
+  likes_count: number;
+  replies_count: number;
+  reposts_count: number;
+  reports_open: number;
+  pinned: boolean;
+  removed: boolean;
+  author: StaffAccount | null;
+};
+
+export type StaffBadges = { activity: number; messages: number; reports: number };
+
+export type StaffActivityItem = {
+  type: "post" | "reply" | "member" | "message" | "report";
+  key: string;
+  at: string;
+  is_new: boolean;
+  who: { name: string; username: string; avatar_url: string | null } | null;
+  text: string | null;
+  to: string | null;
+  post_id: number | null;
+  conversation_id?: number;
+  reason?: string;
+};
+
+export type StaffActivity = { counts: { posts: number; replies: number; members: number; messages: number; reports: number }; seen_at: string; items: StaffActivityItem[] };
+
+export type ReportedPost = {
+  post: { id: number; body: string; created_at: string; removed: boolean; shared: boolean; author: (StaffAccount & { is_member: boolean }) | null } | null;
+  status: "open" | "removed" | "dismissed" | "escalated";
+  count: number;
+  latest_at: string;
+  reports: { id: number; reason: string; note: string | null; reporter: { name: string; username: string } | null; created_at: string }[];
+};
+
+export type NetworkStaff = { staff: { id: number; name: string; username: string; email: string; role: "network_admin" | "operator"; suspended: boolean; pending: boolean }[] };
 
 export type Trend = {
   tag: string;
@@ -256,7 +305,7 @@ export type PlatformSettings = {
 
 // --- Private messages -------------------------------------------------------
 
-export type Peer = { id: number | null; name: string; username: string | null; is_ai: boolean; avatar_url: string | null };
+export type Peer = { id: number | null; name: string; username: string | null; is_ai: boolean; is_official?: boolean; avatar_url: string | null };
 
 export type ConversationSummary = {
   id: number;

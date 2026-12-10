@@ -33,7 +33,7 @@ class NetworkController extends Controller
             ->paginate(50);
 
         $ids = $networks->pluck('id');
-        $people = DB::table('users')->where('is_ai', false)->whereIn('network_id', $ids)->groupBy('network_id')
+        $people = DB::table('users')->where('is_ai', false)->where('is_official', false)->where('is_hidden', false)->whereIn('network_id', $ids)->groupBy('network_id')
             ->selectRaw('network_id, count(*) as total')->pluck('total', 'network_id');
         $posts = DB::table('posts')->whereIn('network_id', $ids)->whereNull('deleted_at')->groupBy('network_id')
             ->selectRaw('network_id, count(*) as total')->pluck('total', 'network_id');
@@ -242,6 +242,100 @@ class NetworkController extends Controller
         return response()->json(['data' => ['total' => $personas->query($network)->count()]]);
     }
 
+    /** The business's team: its administrators and operators. */
+    public function staff(int $id): JsonResponse
+    {
+        $network = Network::query()->findOrFail($id);
+
+        return response()->json(['data' => $this->team($network)]);
+    }
+
+    /** Invites someone by email as an administrator or an operator of this network. */
+    public function addStaff(Request $request, int $id): JsonResponse
+    {
+        $network = Network::query()->findOrFail($id);
+        $data = $request->validate([
+            'email' => ['required', 'email', 'max:255'],
+            'name' => ['nullable', 'string', 'max:50'],
+            'role' => ['required', Rule::in(['network_admin', 'operator'])],
+        ]);
+
+        try {
+            $this->provisioner->addAdministrator($network, $data['email'], $data['name'] ?? null, $data['role']);
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['email' => $e->getMessage()]);
+        }
+
+        return response()->json(['data' => $this->team($network)], 201);
+    }
+
+    /** Changes a member's role in this network: administrator, operator, or back to an ordinary member. */
+    public function setStaffRole(Request $request, int $id, int $user): JsonResponse
+    {
+        $network = Network::query()->findOrFail($id);
+        $member = User::query()->people()->where('network_id', $network->id)->findOrFail($user);
+        $data = $request->validate(['role' => ['required', Rule::in(['user', 'operator', 'network_admin'])]]);
+
+        $member->role = $data['role'];
+        $member->save();
+
+        return response()->json(['data' => $this->team($network)]);
+    }
+
+    /**
+     * A link that signs the platform owner in to this network's own
+     * dashboard. It works once, for one minute.
+     */
+    public function enter(int $id): JsonResponse
+    {
+        $network = Network::query()->findOrFail($id);
+
+        return response()->json(['data' => ['url' => \App\Networks\PlatformAccess::link($network)]]);
+    }
+
+    /**
+     * Deletes the network with everything in it: members, posts, messages,
+     * its own automated profiles, its pictures and its address.
+     */
+    public function destroy(Request $request, \App\Networks\NetworkWiper $wiper, int $id): JsonResponse
+    {
+        $network = Network::query()->findOrFail($id);
+
+        $request->validate(
+            ['confirm' => ['required', 'string', 'in:'.$network->slug]],
+            ['confirm.in' => "Type the network's address ({$network->slug}) to confirm."],
+        );
+
+        DB::transaction(function () use ($network, $wiper) {
+            $network->delete();
+            $wiper->recount();
+        });
+
+        // Its logo, banner, gallery and members' pictures.
+        \Illuminate\Support\Facades\Storage::disk('public')->deleteDirectory('networks/'.$network->id);
+
+        return response()->json(['data' => ['deleted' => true]]);
+    }
+
+    /** @return array<string, mixed> */
+    private function team(Network $network): array
+    {
+        return [
+            'staff' => User::query()->people()->where('network_id', $network->id)->whereIn('role', ['network_admin', 'operator'])
+                ->orderByRaw("case when role = 'network_admin' then 0 else 1 end")->orderBy('id')->get()
+                ->map(fn (User $user) => [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'username' => $user->username,
+                    'email' => $user->getAttributes()['email'],
+                    'role' => $user->role,
+                    'suspended' => $user->suspended_at !== null,
+                    // Invited but has not chosen a password yet.
+                    'pending' => $user->email_verified_at === null,
+                ]),
+        ];
+    }
+
     /**
      * Moves this network's accounts and their posts to another network, or
      * gives the other network copies of its automated profiles and posts.
@@ -345,7 +439,7 @@ class NetworkController extends Controller
             // keys, and on the network's own.
             'ai_cost_30d_platform' => round((float) (clone $spend)->where('own_key', false)->sum('cost_usd'), 4),
             'ai_cost_30d_own' => round((float) (clone $spend)->where('own_key', true)->sum('cost_usd'), 4),
-            'administrators' => User::query()->where('network_id', $network->id)->where('role', 'network_admin')->orderBy('id')
+            'administrators' => User::query()->people()->where('network_id', $network->id)->where('role', 'network_admin')->orderBy('id')
                 ->get()->map(fn (User $user) => [
                     'id' => $user->id,
                     'name' => $user->name,

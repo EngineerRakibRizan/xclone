@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\ConversationController;
 use App\Http\Controllers\Api\V1\DiscoverController;
 use App\Http\Controllers\Api\V1\FeedController;
 use App\Http\Controllers\Api\V1\Manage\ManageController;
+use App\Http\Controllers\Api\V1\Manage\StaffController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\NetworkController;
 use App\Http\Controllers\Api\V1\PostController;
@@ -26,6 +27,7 @@ Route::prefix('v1')->middleware('network')->group(function () {
         Route::post('auth/forgot-password', [AuthController::class, 'forgotPassword']);
         Route::post('auth/reset-password', [AuthController::class, 'resetPassword']);
         Route::post('auth/verify-email', [AuthController::class, 'verifyEmail']);
+        Route::post('auth/handoff', [AuthController::class, 'handoff']);
     });
 
     Route::get('interests', [DiscoverController::class, 'interests']);
@@ -60,6 +62,7 @@ Route::prefix('v1')->middleware('network')->group(function () {
         Route::post('posts/{id}/like', [PostController::class, 'like'])->whereNumber('id');
         Route::delete('posts/{id}/like', [PostController::class, 'unlike'])->whereNumber('id');
         Route::post('posts/{id}/repost', [PostController::class, 'repost'])->whereNumber('id');
+        Route::post('posts/{id}/report', [PostController::class, 'report'])->whereNumber('id')->middleware('throttle:posting');
         Route::delete('posts/{id}/repost', [PostController::class, 'undoRepost'])->whereNumber('id');
 
         // Private messages. Only the two participants can read a conversation.
@@ -82,6 +85,22 @@ Route::prefix('v1')->middleware('network')->group(function () {
         });
 
         // This network's own administrators.
+        // The business's team (administrators and operators): what members
+        // write, publishing as the business, moderation, and members.
+        Route::prefix('manage')->middleware('network.operator')->group(function () {
+            Route::get('badges', [StaffController::class, 'badges']);
+            Route::get('activity', [StaffController::class, 'activity']);
+            Route::post('activity/seen', [StaffController::class, 'seen']);
+            Route::get('posts', [StaffController::class, 'posts']);
+            Route::post('posts', [StaffController::class, 'publish'])->middleware('throttle:posting');
+            Route::delete('posts/{id}', [StaffController::class, 'destroyPost'])->whereNumber('id');
+            Route::put('pinned', [StaffController::class, 'pin']);
+            Route::get('reports', [StaffController::class, 'reports']);
+            Route::post('reports/{post}', [StaffController::class, 'settleReports'])->whereNumber('post');
+            Route::get('members', [ManageController::class, 'members']);
+            Route::patch('members/{id}', [ManageController::class, 'updateMember'])->whereNumber('id');
+        });
+
         Route::prefix('manage')->middleware('network.admin')->group(function () {
             Route::get('overview', [ManageController::class, 'overview']);
             Route::get('network', [ManageController::class, 'network']);
@@ -91,9 +110,7 @@ Route::prefix('v1')->middleware('network')->group(function () {
             Route::put('integrations', [ManageController::class, 'updateIntegrations']);
             Route::post('integrations/test-ai', [ManageController::class, 'testAi'])->middleware('throttle:auth');
             Route::post('integrations/test-email', [ManageController::class, 'testEmail'])->middleware('throttle:auth');
-            Route::get('members', [ManageController::class, 'members']);
-            Route::patch('members/{id}', [ManageController::class, 'updateMember'])->whereNumber('id');
-            Route::delete('posts/{id}', [ManageController::class, 'destroyPost'])->whereNumber('id');
+
         });
     });
 });
@@ -113,6 +130,13 @@ Route::prefix('admin/v1')->group(function () {
         Route::get('networks/{id}', [Admin\NetworkController::class, 'show'])->whereNumber('id');
         Route::patch('networks/{id}', [Admin\NetworkController::class, 'update'])->whereNumber('id');
         Route::post('networks/{id}/suspend', [Admin\NetworkController::class, 'suspend'])->whereNumber('id');
+        Route::delete('networks/{id}', [Admin\NetworkController::class, 'destroy'])->whereNumber('id');
+        Route::get('networks/{id}/staff', [Admin\NetworkController::class, 'staff'])->whereNumber('id');
+        Route::post('networks/{id}/staff', [Admin\NetworkController::class, 'addStaff'])->whereNumber('id');
+        Route::patch('networks/{id}/staff/{user}', [Admin\NetworkController::class, 'setStaffRole'])->whereNumber(['id', 'user']);
+        Route::post('networks/{id}/enter', [Admin\NetworkController::class, 'enter'])->whereNumber('id');
+        Route::get('reports', [Admin\MonitorController::class, 'reports']);
+        Route::post('reports/{post}', [Admin\MonitorController::class, 'settleReports'])->whereNumber('post');
         Route::post('networks/{id}/transfer', [Admin\NetworkController::class, 'transfer'])->whereNumber('id');
         Route::post('networks/{id}/wipe', [Admin\NetworkController::class, 'wipe'])->whereNumber('id');
         Route::post('networks/{id}/reactivate', [Admin\NetworkController::class, 'reactivate'])->whereNumber('id');

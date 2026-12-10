@@ -64,6 +64,9 @@ class User extends Authenticatable
             'birthdate' => 'date',
             'password' => 'hashed',
             'is_ai' => 'boolean',
+            'is_official' => 'boolean',
+            'is_hidden' => 'boolean',
+            'staff_seen_at' => 'datetime',
             'ai_profile' => 'array',
         ];
     }
@@ -192,7 +195,12 @@ class User extends Authenticatable
 
     public function avatarUrl(): ?string
     {
-        return $this->avatar_path ? Storage::disk('public')->url($this->avatar_path) : null;
+        if ($this->avatar_path) {
+            return Storage::disk('public')->url($this->avatar_path);
+        }
+
+        // The business's account shows the business's logo.
+        return $this->is_official ? $this->network?->logoUrl() : null;
     }
 
     public function coverUrl(): ?string
@@ -208,7 +216,16 @@ class User extends Authenticatable
     /** Real people only. Use it wherever members are counted or listed. */
     public function scopePeople(Builder $query): Builder
     {
-        return $query->where($this->qualifyColumn('is_ai'), false);
+        return $query->where($this->qualifyColumn('is_ai'), false)
+            // The business's own account and the platform owner's way in are not members.
+            ->where($this->qualifyColumn('is_official'), false)
+            ->where($this->qualifyColumn('is_hidden'), false);
+    }
+
+    /** Works for the business: an administrator or an operator of its network. */
+    public function isStaff(): bool
+    {
+        return in_array($this->role, ['operator', 'network_admin'], true);
     }
 
     /**

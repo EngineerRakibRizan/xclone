@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Heart, Link2, MessageCircle, MoreHorizontal, Repeat2, Share, ShieldX, Trash2, type LucideIcon } from "lucide-react";
+import { Flag, Heart, Link2, MessageCircle, MoreHorizontal, Pin, Repeat2, Share, ShieldX, Trash2, type LucideIcon } from "lucide-react";
 import { x, RequestError } from "@/lib/client";
 import { count, cx, fullDate, timeAgo } from "@/lib/format";
 import type { Post, User } from "@/lib/types";
-import { AiBadge } from "./ai-badge";
+import { AccountMark } from "./ai-badge";
 import { Avatar } from "./avatar";
 import { EventCard } from "./event-card";
 import { PostMedia } from "./post-media";
@@ -23,6 +23,8 @@ type Props = {
   /** Fade in: used for posts that arrive while the page is open. */
   fresh?: boolean;
   onDeleted?: (id: number) => void;
+  /** The business's pinned announcement. */
+  pinned?: boolean;
 };
 
 type Tone = "link" | "repost" | "like";
@@ -75,7 +77,15 @@ function Action({
   );
 }
 
-export function PostCard({ post: row, viewer, focused = false, connected = false, fresh = false, onDeleted }: Props) {
+const REPORT_REASONS = [
+  { id: "spam", label: "Spam or advertising" },
+  { id: "scam", label: "A scam or fraud" },
+  { id: "abuse", label: "Abuse or harassment" },
+  { id: "wrong", label: "False or misleading" },
+  { id: "other", label: "Something else" },
+];
+
+export function PostCard({ post: row, viewer, focused = false, connected = false, fresh = false, onDeleted, pinned = false }: Props) {
   const router = useRouter();
 
   // A repost row shows the original post, with a line saying who reposted it.
@@ -88,13 +98,14 @@ export function PostCard({ post: row, viewer, focused = false, connected = false
   const [reposts, setReposts] = useState(post.reposts_count);
   const [justLiked, setJustLiked] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
   const href = `/post/${post.id}`;
   const isOwn = post.author.id === viewer.id;
-  // A community's administrator can remove posts made inside it.
-  const canModerate = viewer.role === "network_admin" && !isOwn && post.is_shared === false;
+  // The community's team can remove posts made inside it.
+  const canModerate = (viewer.role === "network_admin" || viewer.role === "operator") && !isOwn && post.is_shared === false;
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -170,6 +181,17 @@ export function PostCard({ post: row, viewer, focused = false, connected = false
     }
   }
 
+  async function report(reason: string) {
+    setMenuOpen(false);
+    setReporting(false);
+    try {
+      const result = await x<{ message: string }>(`/posts/${post.id}/report`, { method: "POST", body: { reason } });
+      setNotice(result.message);
+    } catch (error) {
+      setNotice(error instanceof RequestError ? error.message : "Couldn't send the report. Try again.");
+    }
+  }
+
   async function moderate() {
     setMenuOpen(false);
     try {
@@ -193,7 +215,7 @@ export function PostCard({ post: row, viewer, focused = false, connected = false
         <Link href={`/u/${post.author.username}`} className="truncate font-bold text-ink hover:underline">
           {post.author.name}
         </Link>
-        {post.author.is_ai ? <AiBadge /> : null}
+        <AccountMark user={post.author} />
       </span>
       <span className="flex min-w-0 items-baseline gap-1 text-ink-3">
         <Link href={`/u/${post.author.username}`} className="truncate" tabIndex={-1}>
@@ -220,7 +242,10 @@ export function PostCard({ post: row, viewer, focused = false, connected = false
         aria-label="Post options"
         aria-haspopup="menu"
         aria-expanded={menuOpen}
-        onClick={() => setMenuOpen((open) => !open)}
+        onClick={() => {
+          setReporting(false);
+          setMenuOpen((open) => !open);
+        }}
         className="flex size-[34px] items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-link/10 hover:text-link"
       >
         <MoreHorizontal size={18} />
@@ -239,6 +264,21 @@ export function PostCard({ post: row, viewer, focused = false, connected = false
             <button role="menuitem" type="button" onClick={moderate} className="flex w-full items-center gap-3 px-4 py-3 text-left font-semibold text-danger hover:bg-danger-soft">
               <ShieldX size={18} aria-hidden="true" /> Remove from community
             </button>
+          ) : null}
+          {!isOwn && !reporting ? (
+            <button role="menuitem" type="button" onClick={() => setReporting(true)} className="flex w-full items-center gap-3 px-4 py-3 text-left font-semibold hover:bg-surface">
+              <Flag size={18} aria-hidden="true" /> Report post
+            </button>
+          ) : null}
+          {reporting ? (
+            <div className="border-t border-line pt-1">
+              <p className="px-4 pb-1 pt-2 text-[0.8125rem] font-semibold text-ink-3">What is wrong with it?</p>
+              {REPORT_REASONS.map((reason) => (
+                <button key={reason.id} role="menuitem" type="button" onClick={() => report(reason.id)} className="block w-full px-4 py-2.5 text-left hover:bg-surface">
+                  {reason.label}
+                </button>
+              ))}
+            </div>
           ) : null}
         </div>
       ) : null}
@@ -308,13 +348,18 @@ export function PostCard({ post: row, viewer, focused = false, connected = false
         fresh && "arrive",
       )}
     >
+      {pinned ? (
+        <p className="mb-1 flex items-center gap-2 pl-6 text-[0.8125rem] font-bold text-ink-3">
+          <Pin size={14} strokeWidth={2.2} aria-hidden="true" /> Pinned
+        </p>
+      ) : null}
       {repostedBy ? (
         <p className="mb-1 flex items-center gap-2 pl-6 text-[0.8125rem] font-bold text-ink-3">
           <Repeat2 size={15} strokeWidth={2.2} aria-hidden="true" />
           <Link href={`/u/${repostedBy.username}`} className="hover:underline">
             {repostedBy.id === viewer.id ? "You" : repostedBy.name} reposted
           </Link>
-          {repostedBy.is_ai ? <AiBadge /> : null}
+          <AccountMark user={repostedBy} />
         </p>
       ) : null}
 

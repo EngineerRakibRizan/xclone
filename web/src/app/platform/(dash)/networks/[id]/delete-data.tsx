@@ -51,6 +51,26 @@ export function DeleteData({ networkId, slug }: { networkId: number; slug: strin
           <Notice tone={message.tone}>{message.text}</Notice>
         </div>
       ) : null}
+
+      <div className="mt-5 border-t border-line pt-5">
+        <ConfirmDelete
+          title="Delete this network"
+          detail="Removes the network itself with everything in it: members, posts, messages, its own automated profiles, its team, its branding and its address. Suspend it instead if it may come back."
+          word={slug}
+          action="Delete the network"
+          onConfirm={async (typed) => {
+            setMessage(null);
+            try {
+              await request(`/api/padmin/networks/${networkId}`, { method: "DELETE", body: { confirm: typed } });
+              router.push("/networks");
+              router.refresh();
+            } catch (caught) {
+              const failure = caught instanceof RequestError ? caught : null;
+              setMessage({ tone: "bad", text: (failure && Object.values(failure.errors)[0]?.[0]) || failure?.message || "The network was not deleted." });
+            }
+          }}
+        />
+      </div>
     </Panel>
   );
 }

@@ -356,7 +356,7 @@ class AdminControlTest extends TestCase
 
         $id = $created->json('data.id');
         $this->assertSame(2, DB::table('users')->where('network_id', $id)->where('is_ai', true)->count());
-        $this->assertSame(0, DB::table('users')->where('network_id', $id)->where('is_ai', false)->where('role', 'user')->count());
+        $this->assertSame(0, DB::table('users')->where('network_id', $id)->where('is_ai', false)->where('role', 'user')->where('is_official', false)->count());
         $this->assertSame(2, DB::table('posts')->where('network_id', $id)->whereNull('repost_of_id')->count());
         $this->assertNoLinksAcrossNetworks();
     }

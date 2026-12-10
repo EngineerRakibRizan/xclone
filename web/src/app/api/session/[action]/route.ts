@@ -83,6 +83,40 @@ export async function POST(request: NextRequest, context: RouteContext<"/api/ses
 /** Used when a server render finds the session is no longer valid. */
 export async function GET(request: NextRequest, context: RouteContext<"/api/session/[action]">): Promise<Response> {
   const { action } = await context.params;
+
+  // The platform owner stepping into this network's dashboard, by a link
+  // made in the platform dashboard. The code works once, for a minute, here only.
+  if (action === "enter") {
+    const network = networkSlug(request);
+    const code = request.nextUrl.searchParams.get("code") ?? "";
+    const expired = NextResponse.redirect(publicUrl("/login", request.headers, request.url));
+
+    if (!network || code.length !== 64) {
+      return expired;
+    }
+
+    try {
+      const ip = clientIp(request);
+      const upstream = await fetch(`${API_URL}/api/v1/auth/handoff`, {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json", "X-Network": network, ...(ip ? { "X-Forwarded-For": ip } : {}) },
+        body: JSON.stringify({ code }),
+        cache: "no-store",
+      });
+      const payload = await upstream.json().catch(() => null);
+
+      if (!upstream.ok || !payload?.token) {
+        return expired;
+      }
+
+      const response = NextResponse.redirect(publicUrl("/admin", request.headers, request.url));
+      response.cookies.set({ ...sessionCookie(payload.token), maxAge: 8 * 60 * 60 });
+      return response;
+    } catch {
+      return expired;
+    }
+  }
+
   if (action !== "logout") {
     return Response.json({ message: "Not found." }, { status: 404 });
   }

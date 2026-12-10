@@ -37,7 +37,7 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
 async function Menu() {
   const me = await getMe();
   const more: NavItem[] = [
-    ...(me.role === "network_admin" ? [{ href: "/admin", label: "Community admin", icon: "admin" } as const] : []),
+    { href: me.role === "network_admin" ? "/admin" : "/admin/activity", label: "Dashboard", icon: "admin" },
     { href: "/home", label: "Back to the feed", icon: "feed" },
   ];
 

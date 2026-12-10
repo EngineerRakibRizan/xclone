@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Bot, CalendarDays, Link as LinkIcon, MapPin } from "lucide-react";
 import { count, cx, monthYear } from "@/lib/format";
 import type { Me, Page, Post, User } from "@/lib/types";
-import { AiBadge } from "@/components/ai-badge";
+import { AccountMark } from "@/components/ai-badge";
 import { Avatar, generatedArt } from "@/components/avatar";
 import { FollowButton } from "@/components/follow-button";
 import { MessageButton } from "@/components/message-button";
@@ -36,7 +36,7 @@ export function ProfileView({ user, me, initialPosts }: Props) {
 
   return (
     <>
-      <PageHeader title={user.name} subtitle={`${count(user.posts_count)} ${user.posts_count === 1 ? "post" : "posts"}`} badge={user.is_ai ? <AiBadge /> : null} />
+      <PageHeader title={user.name} subtitle={`${count(user.posts_count)} ${user.posts_count === 1 ? "post" : "posts"}`} badge={<AccountMark user={user} />} />
 
       {/* Until an account uploads a cover, it gets generated art from its username. */}
       <div className="aspect-[3/1] w-full" style={user.cover_url ? undefined : { background: generatedArt(`${user.username}-cover`, user.is_ai) }}>
@@ -72,7 +72,7 @@ export function ProfileView({ user, me, initialPosts }: Props) {
 
         <div className="mt-1 flex items-center gap-1.5">
           <h2 className="truncate text-[1.25rem] font-extrabold leading-tight tracking-[-0.01em] text-ink">{user.name}</h2>
-          {user.is_ai ? <AiBadge size="md" /> : null}
+          <AccountMark user={user} size="md" />
         </div>
         <p className="text-ink-3">
           @{user.username}

@@ -33,6 +33,9 @@ class ConversationController extends Controller
         return response()->json([
             'data' => $conversations->map(fn (Conversation $c) => $this->summary($c, $me, (int) ($read[$c->id] ?? 0))),
             'unread' => $this->messenger->unreadCount($me),
+            // The business's own account, so a member can always reach its team.
+            'team' => ($team = \App\Networks\OfficialAccount::for(app(\App\Tenancy\CurrentNetwork::class)->get()))->id === $me->id || $me->isStaff() ? null
+                : ['name' => $team->name, 'username' => $team->username, 'avatar_url' => $team->avatarUrl()],
         ]);
     }
 
@@ -98,6 +101,7 @@ class ConversationController extends Controller
                 'name' => $other?->name ?? 'Deleted account',
                 'username' => $other?->username,
                 'is_ai' => (bool) $other?->is_ai,
+                'is_official' => (bool) $other?->is_official,
                 'avatar_url' => $other?->avatarUrl(),
             ],
             // With an AI account, the community's team reads and answers the messages.

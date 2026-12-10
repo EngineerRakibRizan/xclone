@@ -36,6 +36,7 @@ class DiscoverController extends Controller
             ->active()
             ->withViewerState($viewer)
             ->where('users.id', '!=', $viewer->id)
+            ->where('users.is_hidden', false)
             ->whereNotIn('users.id', DB::table('follows')->select('followed_id')->where('follower_id', $viewer->id))
             ->selectSub(
                 DB::table('interest_user as theirs')
@@ -106,6 +107,7 @@ class DiscoverController extends Controller
         $users = User::query()
             ->active()
             ->withViewerState($viewer)
+            ->where('users.is_hidden', false)
             ->where(function ($q) use ($like) {
                 $q->whereRaw('lower(username) like ?', [$like])
                     ->orWhereRaw('lower(name) like ?', [$like]);

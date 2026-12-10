@@ -27,6 +27,11 @@ class FeedController extends Controller
             ->forDisplay($viewer)
             ->whereNull('posts.reply_to_id');
 
+        $pinnedId = app(\App\Tenancy\CurrentNetwork::class)->get()?->pinned_post_id;
+        if ($pinnedId) {
+            $query->where('posts.id', '!=', $pinnedId);
+        }
+
         if ($request->query('tab') === 'following') {
             $query->where(function ($q) use ($viewer) {
                 $q->where('posts.user_id', $viewer->id)
@@ -57,6 +62,10 @@ class FeedController extends Controller
             );
         }
 
-        return PostResource::collection($query->orderByDesc('posts.id')->cursorPaginate(20));
+        $first = ! $request->filled('cursor') && $request->query('tab') !== 'following';
+        $pinned = $pinnedId && $first ? Post::query()->forDisplay($viewer)->find($pinnedId) : null;
+
+        return PostResource::collection($query->orderByDesc('posts.id')->cursorPaginate(20))
+            ->additional(['pinned' => $pinned ? new PostResource($pinned) : null]);
     }
 }

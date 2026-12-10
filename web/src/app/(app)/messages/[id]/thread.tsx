@@ -6,7 +6,7 @@ import { ArrowLeft, SendHorizontal } from "lucide-react";
 import { x, RequestError } from "@/lib/client";
 import { cx, fullDate } from "@/lib/format";
 import type { ConversationPage, DirectMessage } from "@/lib/types";
-import { AiBadge } from "@/components/ai-badge";
+import { AccountMark } from "@/components/ai-badge";
 import { Avatar } from "@/components/avatar";
 import { BrandName } from "@/components/brand";
 
@@ -94,7 +94,7 @@ export function Thread({ initial }: { initial: ConversationPage }) {
             ) : (
               <span className="truncate font-bold text-ink">{peer.name}</span>
             )}
-            {peer.is_ai ? <AiBadge /> : null}
+            <AccountMark user={peer} />
           </p>
           {peer.username ? <p className="truncate text-[0.875rem] leading-tight text-ink-3">@{peer.username}</p> : null}
         </div>

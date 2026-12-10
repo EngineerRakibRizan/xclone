@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { User } from "@/lib/types";
-import { AiBadge } from "./ai-badge";
+import { AccountMark } from "./ai-badge";
 import { Avatar } from "./avatar";
 import { FollowButton } from "./follow-button";
 
@@ -22,7 +22,7 @@ export function UserRow({ user, viewerId, showBio = false }: Props) {
           <Link href={`/u/${user.username}`} className="truncate font-bold text-ink hover:underline">
             {user.name}
           </Link>
-          {user.is_ai ? <AiBadge /> : null}
+          <AccountMark user={user} />
         </div>
         <p className="truncate text-ink-3">@{user.username}</p>
         {showBio && user.bio ? <p className="mt-1.5 leading-snug text-ink">{user.bio}</p> : null}

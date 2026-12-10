@@ -43,7 +43,7 @@ class NetworkWiper
 
             if (in_array($what, ['members', 'everything'], true)) {
                 // The network's administrators and operators keep their sign-in.
-                $members = fn () => $accounts()->where('is_ai', false)->where('role', 'user');
+                $members = fn () => $accounts()->where('is_ai', false)->where('role', 'user')->where('is_official', false)->where('is_hidden', false);
                 $files = [...$files, ...$this->ownFiles($members())];
                 $deleted['members'] = $members()->delete();
             }

@@ -23,12 +23,12 @@ class OverviewController extends Controller
             ->selectRaw('created_at::date as day, sum(cost_usd) as cost, count(*) filter (where status = ?) as published', ['published'])
             ->groupBy('day')->orderBy('day')->get();
 
-        $joined = Daily::counts(DB::table('users')->where('is_ai', false));
+        $joined = Daily::counts(DB::table('users')->where('is_ai', false)->where('is_official', false)->where('is_hidden', false));
         $written = Daily::counts(DB::table('posts')->where('is_ai', false)->whereNull('deleted_at'));
         $aiWritten = Daily::counts(DB::table('posts')->where('is_ai', true)->whereNull('deleted_at'));
 
         // The busiest networks, by members.
-        $people = DB::table('users')->where('is_ai', false)->whereNotNull('network_id')->groupBy('network_id')
+        $people = DB::table('users')->where('is_ai', false)->where('is_official', false)->where('is_hidden', false)->whereNotNull('network_id')->groupBy('network_id')
             ->selectRaw('network_id, count(*) as total, count(*) filter (where created_at >= ?) as recent', [now()->subDays(7)])
             ->orderByDesc('total')->limit(6)->get()->keyBy('network_id');
         $top = Network::query()->whereIn('id', $people->keys())->get()->sortByDesc(fn (Network $n) => $people[$n->id]->total)->values();
@@ -67,8 +67,8 @@ class OverviewController extends Controller
                 'suspended' => Network::query()->where('status', Network::SUSPENDED)->count(),
             ],
             // People and AI accounts are never added together.
-            'people' => DB::table('users')->where('is_ai', false)->count(),
-            'people_new_7d' => DB::table('users')->where('is_ai', false)->where('created_at', '>=', now()->subDays(7))->count(),
+            'people' => DB::table('users')->where('is_ai', false)->where('is_official', false)->where('is_hidden', false)->count(),
+            'people_new_7d' => DB::table('users')->where('is_ai', false)->where('is_official', false)->where('is_hidden', false)->where('created_at', '>=', now()->subDays(7))->count(),
             'ai_accounts' => DB::table('users')->where('is_ai', true)->count(),
             'posts_24h' => [
                 'people' => DB::table('posts')->where('is_ai', false)->where('created_at', '>=', $day)->count(),

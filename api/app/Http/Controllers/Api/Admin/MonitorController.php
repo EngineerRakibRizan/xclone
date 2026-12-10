@@ -194,7 +194,7 @@ class MonitorController extends Controller
             ->selectRaw('count(*) filter (where c.persona_id is null) as direct')
             ->get()->keyBy('network_id');
 
-        $operators = DB::table('users')->where('is_ai', false)->whereNull('suspended_at')
+        $operators = DB::table('users')->where('is_ai', false)->where('is_official', false)->where('is_hidden', false)->whereNull('suspended_at')
             ->whereIn('role', ['operator', 'network_admin'])->groupBy('network_id')
             ->selectRaw('network_id, count(*) as total')->pluck('total', 'network_id');
 
@@ -233,5 +233,43 @@ class MonitorController extends Controller
                 'oldest_waiting_since' => $networks->pluck('oldest_waiting_since')->filter()->min(),
             ],
         ]]);
+    }
+
+    /** Reports a business passed up, because the post belongs to a shared profile every network sees. */
+    public function reports(): JsonResponse
+    {
+        $reports = \App\Models\Report::query()->where('status', \App\Models\Report::ESCALATED)
+            ->with(['post.user', 'reporter'])->orderByDesc('id')->limit(300)->get();
+        $networks = \App\Models\Network::query()->whereIn('id', $reports->pluck('network_id')->unique())->pluck('name', 'id');
+
+        return response()->json(['data' => $reports->groupBy('post_id')->map(fn ($group) => [
+            'post' => ($post = $group->first()->post) ? [
+                'id' => $post->id,
+                'body' => (string) $post->body,
+                'removed' => $post->trashed(),
+                'author' => $post->user ? ['name' => $post->user->name, 'username' => $post->user->username] : null,
+                'created_at' => $post->created_at?->toIso8601String(),
+            ] : null,
+            'count' => $group->count(),
+            'networks' => $group->pluck('network_id')->unique()->map(fn ($id) => $networks[$id] ?? null)->filter()->values(),
+            'reasons' => $group->pluck('reason')->unique()->values(),
+            'notes' => $group->pluck('note')->filter()->take(5)->values(),
+        ])->values()]);
+    }
+
+    /** Removes a reported shared post for every network, or decides it can stay. */
+    public function settleReports(Request $request, \App\Social\PostPublisher $publisher, int $post): JsonResponse
+    {
+        $data = $request->validate(['action' => ['required', \Illuminate\Validation\Rule::in(['remove', 'dismiss'])]]);
+        $open = \App\Models\Report::query()->where('post_id', $post)->where('status', \App\Models\Report::ESCALATED);
+        abort_unless((clone $open)->exists(), 404);
+
+        if ($data['action'] === 'remove' && ($found = \App\Models\Post::query()->find($post))) {
+            $publisher->delete($found);
+        }
+
+        $open->update(['status' => $data['action'] === 'remove' ? \App\Models\Report::REMOVED : \App\Models\Report::DISMISSED, 'handled_at' => now()]);
+
+        return response()->json(['data' => ['status' => $data['action'] === 'remove' ? 'removed' : 'dismissed']]);
     }
 }

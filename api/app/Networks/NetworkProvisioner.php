@@ -86,6 +86,8 @@ class NetworkProvisioner
                 ? $this->addAdministrator($network, $adminEmail, $options['admin_name'] ?? null)
                 : [null, null];
 
+            OfficialAccount::for($network);
+
             return ['network' => $network, 'admin' => $admin, 'admin_password' => $password];
         });
     }
@@ -171,7 +173,7 @@ class NetworkProvisioner
      *
      * @return array{0: User, 1: string} the account and its one-time password
      */
-    public function addAdministrator(Network $network, string $email, ?string $name = null): array
+    public function addAdministrator(Network $network, string $email, ?string $name = null, string $role = 'network_admin'): array
     {
         $email = mb_strtolower(trim($email));
 
@@ -187,14 +189,14 @@ class NetworkProvisioner
         $handle = Str::of(Str::before($email, '@'))->lower()->replaceMatches('/[^a-z0-9_]+/', '_')->limit(14, '')->trim('_')->toString();
 
         $admin = new User([
-            'name' => $name ?: 'Administrator',
+            'name' => $name ?: ($role === 'operator' ? 'Operator' : 'Administrator'),
             'username' => (strlen($handle) >= 3 ? $handle : 'admin').'_'.random_int(10, 99),
             'email' => $email,
             'password' => $password,
             'birthdate' => null,
         ]);
         $admin->network_id = $network->id;
-        $admin->role = 'network_admin';
+        $admin->role = $role === 'operator' ? 'operator' : 'network_admin';
         $admin->onboarded_at = now();
         $admin->save();
 

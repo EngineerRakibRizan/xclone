@@ -12,7 +12,7 @@ const ROLES: { value: Member["role"]; label: string }[] = [
   { value: "network_admin", label: "Administrator" },
 ];
 
-export function MemberRow({ member: initial, isSelf }: { member: Member; isSelf: boolean }) {
+export function MemberRow({ member: initial, isSelf, canAssignRoles }: { member: Member; isSelf: boolean; canAssignRoles: boolean }) {
   const [member, setMember] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,6 +46,16 @@ export function MemberRow({ member: initial, isSelf }: { member: Member; isSelf:
 
       {isSelf ? (
         <span className="text-[0.9375rem] text-ink-3">This is you</span>
+      ) : !canAssignRoles ? (
+        // An operator can suspend members, not colleagues, and cannot change roles.
+        <>
+          <span className="text-[0.9375rem] text-ink-3">{ROLES.find((role) => role.value === member.role)?.label}</span>
+          {member.role === "user" ? (
+            <Button variant={member.suspended ? "outline" : "danger"} size="sm" disabled={busy} onClick={() => update({ suspended: !member.suspended })}>
+              {member.suspended ? "Lift suspension" : "Suspend"}
+            </Button>
+          ) : null}
+        </>
       ) : (
         <>
           <select

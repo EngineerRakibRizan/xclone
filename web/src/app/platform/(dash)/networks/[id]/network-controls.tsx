@@ -6,8 +6,9 @@ import { ExternalLink } from "lucide-react";
 import { request, RequestError } from "@/lib/client";
 import type { AdminNetwork } from "@/lib/types";
 import { BrandTile } from "@/components/brand";
-import { Input, Notice, Panel, Pill, Toggle } from "@/components/admin/kit";
+import { Notice, Panel, Pill, Toggle } from "@/components/admin/kit";
 import { Button } from "@/components/ui";
+import { Team } from "./team";
 
 /** Status, permissions and administrators: the parts only the platform owner controls. */
 export function NetworkControls({ network: initial }: { network: AdminNetwork }) {
@@ -50,6 +51,27 @@ export function NetworkControls({ network: initial }: { network: AdminNetwork })
           </a>
         </div>
         <Pill tone={active ? "good" : "bad"}>{active ? "Active" : "Suspended"}</Pill>
+        {active ? (
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={async () => {
+              setMessage(null);
+              // Opened straight away, so the browser does not treat it as a pop-up.
+              const tab = window.open("", "_blank");
+              try {
+                const { data } = await request<{ data: { url: string } }>(`${base}/enter`, { method: "POST" });
+                if (tab) tab.location.href = data.url;
+                else window.location.href = data.url;
+              } catch {
+                tab?.close();
+                setMessage({ tone: "bad", text: "Could not open the dashboard. Try again." });
+              }
+            }}
+          >
+            Open its dashboard
+          </Button>
+        ) : null}
         {active ? (
           confirming ? (
             <span className="flex items-center gap-2">
@@ -103,35 +125,7 @@ export function NetworkControls({ network: initial }: { network: AdminNetwork })
           </div>
         </Panel>
 
-        <Panel title="Administrators" description="They manage this network only: its landing page, members and posts.">
-          {network.administrators.length === 0 ? <p className="mb-4 text-ink-2">Nobody yet.</p> : null}
-          <ul className="mb-4 space-y-2">
-            {network.administrators.map((admin) => (
-              <li key={admin.id} className="flex items-center justify-between gap-3">
-                <span className="min-w-0">
-                  <span className="block truncate font-semibold text-ink">{admin.name}</span>
-                  <span className="block truncate text-[0.9375rem] text-ink-3">{admin.email}</span>
-                </span>
-                {admin.signed_in_before ? <Pill tone="good">Active</Pill> : <Pill>Invited</Pill>}
-              </li>
-            ))}
-          </ul>
-          <form
-            className="flex items-end gap-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const form = event.currentTarget;
-              run("Invitation sent", () => request(`${base}/administrators`, { method: "POST", body: { email: new FormData(form).get("email") } })).then(() => form.reset());
-            }}
-          >
-            <div className="flex-1">
-              <Input label="Invite by email" name="email" type="email" required placeholder="owner@business.com" />
-            </div>
-            <Button type="submit" variant="outline" className="!h-11" disabled={busy}>
-              Invite
-            </Button>
-          </form>
-        </Panel>
+        <Team networkId={network.id} />
       </div>
     </div>
   );

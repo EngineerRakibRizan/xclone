@@ -37,7 +37,7 @@ class ManageController extends Controller
         $week = now()->subDays(7);
 
         // People only: the network's own AI accounts are never members.
-        $members = fn () => DB::table('users')->where('network_id', $id)->where('is_ai', false);
+        $members = fn () => DB::table('users')->where('network_id', $id)->where('is_ai', false)->where('is_official', false)->where('is_hidden', false);
         $posts = fn (bool $ai) => DB::table('posts')->where('network_id', $id)->where('is_ai', $ai)->whereNull('deleted_at');
 
         $joined = Daily::counts($members());
@@ -213,6 +213,10 @@ class ManageController extends Controller
             throw ValidationException::withMessages(['role' => 'You cannot change your own role or suspend yourself.']);
         }
 
+        if ($request->user()->role !== 'network_admin' && (isset($data['role']) || $member->role !== 'user')) {
+            return response()->json(['message' => 'Only an administrator can change roles or suspend a colleague.'], 403);
+        }
+
         if (isset($data['role'])) {
             $member->role = $data['role'];
         }
@@ -231,14 +235,6 @@ class ManageController extends Controller
     }
 
     /** Remove a post made inside this network. Shared AI posts are not the network's to delete. */
-    public function destroyPost(int $id, PostPublisher $publisher): JsonResponse
-    {
-        $post = Post::query()->where('network_id', $this->current->id())->findOrFail($id);
-        $publisher->delete($post);
-
-        return response()->json(['message' => 'Post removed.']);
-    }
-
     /** @return array<string, mixed> */
     private function payload(): array
     {

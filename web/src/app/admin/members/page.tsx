@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import type { Member } from "@/lib/types";
 import { plural } from "@/lib/format";
 import { PageHead } from "@/components/admin/kit";
-import { manage, requireAdmin } from "../guard";
+import { requireStaff, staff } from "../guard";
 import { MemberRow } from "./member-row";
 
 export const metadata: Metadata = { title: "Members" };
@@ -22,8 +22,8 @@ export default function AdminMembersPage({ searchParams }: PageProps<"/admin/mem
 async function Members({ searchParams }: { searchParams: PageProps<"/admin/members">["searchParams"] }) {
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q : "";
-  const me = await requireAdmin();
-  const { data, meta } = await manage<{ data: Member[]; meta: { total: number } }>(`/members?q=${encodeURIComponent(q)}`);
+  const me = await requireStaff();
+  const { data, meta } = await staff<{ data: Member[]; meta: { total: number } }>(`/members?q=${encodeURIComponent(q)}`);
 
   return (
     <section aria-label="Members" className="rounded-2xl border border-line bg-bg">
@@ -36,7 +36,7 @@ async function Members({ searchParams }: { searchParams: PageProps<"/admin/membe
       ) : (
         <ul>
           {data.map((member) => (
-            <MemberRow key={member.id} member={member} isSelf={member.id === me.id} />
+            <MemberRow key={member.id} member={member} isSelf={member.id === me.id} canAssignRoles={me.role === "network_admin"} />
           ))}
         </ul>
       )}

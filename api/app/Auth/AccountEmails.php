@@ -49,9 +49,11 @@ class AccountEmails
 
         $this->mailer->queue(
             $network, $user->getAttributes()['email'],
-            "You are the administrator of {$network->name}",
+            $user->role === 'operator' ? "You have been added to the {$network->name} team" : "You are the administrator of {$network->name}",
             "{$network->name} is ready",
-            ["Your community is live at {$network->url()}.", 'You have been made its administrator. Choose a password to sign in. The link works for 7 days.'],
+            ["Your community is live at {$network->url()}.", $user->role === 'operator'
+                ? 'You have been added as an operator: you can answer members, publish for the business and moderate. Choose a password to sign in. The link works for 7 days.'
+                : 'You have been made its administrator. Choose a password to sign in. The link works for 7 days.'],
             'Choose your password', $network->url('reset-password?token='.$token),
         );
     }

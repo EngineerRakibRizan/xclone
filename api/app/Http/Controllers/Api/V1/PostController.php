@@ -164,4 +164,27 @@ class PostController extends Controller
 
         return $post->repost_of_id ? Post::query()->findOrFail($post->repost_of_id) : $post;
     }
+
+    /** A member tells the business's staff that a post should not be here. */
+    public function report(Request $request, int $id): JsonResponse
+    {
+        $viewer = $request->user();
+        $post = $this->find($request, $id);
+
+        if ($post->user_id === $viewer->id) {
+            return response()->json(['message' => 'This is your own post. You can delete it instead.'], 422);
+        }
+
+        $data = $request->validate([
+            'reason' => ['required', Rule::in(\App\Models\Report::REASONS)],
+            'note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        \App\Models\Report::query()->firstOrCreate(
+            ['post_id' => $post->id, 'reporter_id' => $viewer->id],
+            ['network_id' => $viewer->network_id, 'reason' => $data['reason'], 'note' => $data['note'] ?? null],
+        );
+
+        return response()->json(['message' => 'Thanks. The team will take a look.'], 201);
+    }
 }

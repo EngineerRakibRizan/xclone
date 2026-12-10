@@ -105,6 +105,25 @@ class AuthController extends Controller
         ]);
     }
 
+    /**
+     * The platform owner stepping into this network's dashboard, by a link
+     * made in the platform dashboard: good once, for a minute, here only.
+     */
+    public function handoff(Request $request, CurrentNetwork $current): JsonResponse
+    {
+        $data = $request->validate(['code' => ['required', 'string', 'size:64']]);
+        $user = \App\Networks\PlatformAccess::redeem($data['code'], (int) $current->id());
+
+        if (! $user) {
+            return response()->json(['message' => 'This link has expired. Open the dashboard again from the platform.'], 401);
+        }
+
+        return response()->json([
+            'user' => new MeResource($user),
+            'token' => $user->createToken('platform-owner', ['*'], now()->addHours(8))->plainTextToken,
+        ]);
+    }
+
     public function logout(Request $request): JsonResponse
     {
         $request->user()->currentAccessToken()->delete();

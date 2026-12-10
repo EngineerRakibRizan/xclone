@@ -21,6 +21,6 @@ export default function MessagesPage() {
 }
 
 async function Conversations() {
-  const { data } = await api<{ data: ConversationSummary[] }>("/conversations");
-  return <ConversationList initial={data} />;
+  const { data, team } = await api<{ data: ConversationSummary[]; team: { name: string; username: string; avatar_url: string | null } | null }>("/conversations");
+  return <ConversationList initial={data} team={team} />;
 }

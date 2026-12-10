@@ -41,8 +41,9 @@ class NetworkTransfer
             $kind = match ($what) {
                 'ai_accounts' => 'u.is_ai',
                 // A network's administrators and operators stay with it.
-                'members' => "(not u.is_ai and u.role = 'user')",
-                'both' => "(u.is_ai or u.role = 'user')",
+                // The business's own account stays too: it is the network's, not a member.
+                'members' => "(not u.is_ai and u.role = 'user' and not u.is_official and not u.is_hidden)",
+                'both' => "(u.is_ai or (u.role = 'user' and not u.is_official and not u.is_hidden))",
                 default => throw new InvalidArgumentException("Unknown choice [{$what}]."),
             };
 

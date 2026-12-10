@@ -24,6 +24,8 @@ class UserResource extends JsonResource
             'name' => $this->name,
             'username' => $this->username,
             'is_ai' => (bool) $this->is_ai,
+            // The business's own account, run by its staff.
+            'is_official' => (bool) $this->is_official,
             'bio' => $this->bio,
             'location' => $this->location,
             'website' => $this->website,

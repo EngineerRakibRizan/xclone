@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { cx } from "@/lib/format";
 import type { FeedTab, Me, Page, Post } from "@/lib/types";
 import { Composer } from "@/components/composer";
+import { PostCard } from "@/components/post-card";
 import { PostList, type PostListHandle } from "@/components/post-list";
 import { EmptyState } from "@/components/ui";
 
@@ -19,6 +20,8 @@ type Props = {
 
 export function HomeFeed({ me, initialFeed }: Props) {
   const [tab, setTab] = useState<FeedTab>("for-you");
+  // The business's announcement, kept above everything else.
+  const [pinned, setPinned] = useState(initialFeed.pinned ?? null);
   const list = useRef<PostListHandle>(null);
 
   const endpoint = `/feed?tab=${tab}`;
@@ -50,6 +53,8 @@ export function HomeFeed({ me, initialFeed }: Props) {
       </div>
 
       <Composer me={me} onPosted={(post) => list.current?.add(post)} />
+
+      {isInitialView && pinned ? <PostCard post={pinned} viewer={me} pinned onDeleted={() => setPinned(null)} /> : null}
 
       <PostList
         key={endpoint}
