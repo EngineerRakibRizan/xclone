@@ -31,6 +31,8 @@ class Settings
         'ai.media.pixabay_key' => 'ai.media.pixabay.key',
         'ai.media.image_chance' => 'ai.media.image_chance',
         'ai.media.video_chance' => 'ai.media.video_chance',
+        'ai.avatars.model' => 'ai.avatars.model',
+        'ai.avatars.price' => 'ai.avatars.price',
         'ai.provider' => 'ai.text.driver',
         'ai.daily_budget_usd' => 'ai.budget.daily_usd',
         'ai.max_actions_per_tick' => 'ai.planner.max_actions_per_tick',

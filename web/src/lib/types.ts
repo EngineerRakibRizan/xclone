@@ -321,6 +321,21 @@ export type AiActivity = {
   last_24h: { type: string; published: number; blocked: number; skipped: number; failed: number }[];
 };
 
+export type PhotoRun = { id: number; requested: number; made: number; failed: number; status: "queued" | "running" | "done" | "failed" | "stopped"; cost_usd: number; error: string | null; started_at: string };
+
+/** Generated profile pictures for automated profiles. */
+export type ProfilePhotos = {
+  ready: boolean;
+  model: string;
+  price: number;
+  max_at_once: number;
+  counts: { profiles: number; with_picture: number; waiting: number };
+  spent: number;
+  running: PhotoRun | null;
+  last: PhotoRun | null;
+  sample: { name: string; username: string; avatar_url: string | null }[];
+};
+
 export type PersonaBatch = { id: number; requested: number; created: number; status: "queued" | "running" | "done" | "failed"; error: string | null; started_at: string };
 
 export type ProfilePool = {

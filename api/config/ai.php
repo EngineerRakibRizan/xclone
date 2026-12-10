@@ -111,6 +111,15 @@ return [
         ],
     ],
 
+    // Profile pictures for automated profiles, made with the Gemini key.
+    'avatars' => [
+        'model' => env('AI_AVATAR_MODEL', 'gemini-3.1-flash-image'),
+        // What one picture costs, for the estimate shown before a run.
+        'price' => (float) env('AI_AVATAR_PRICE', 0.067),
+        // Leave empty for the model's default size. The stored picture is small either way.
+        'size' => env('AI_AVATAR_SIZE'),
+    ],
+
     'media' => [
         // none | pixabay
         'driver' => env('AI_MEDIA_DRIVER', 'none'),

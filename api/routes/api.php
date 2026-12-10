@@ -125,6 +125,11 @@ Route::prefix('admin/v1')->group(function () {
         Route::get('profiles', [Admin\ProfilesController::class, 'index']);
         Route::post('profiles', [Admin\ProfilesController::class, 'store']);
         Route::get('profiles/batches/{id}', [Admin\ProfilesController::class, 'batch'])->whereNumber('id');
+        Route::get('avatars', [Admin\AvatarsController::class, 'index']);
+        Route::post('avatars', [Admin\AvatarsController::class, 'store']);
+        Route::put('avatars/settings', [Admin\AvatarsController::class, 'settings']);
+        Route::post('avatars/test', [Admin\AvatarsController::class, 'test']);
+        Route::post('avatars/stop', [Admin\AvatarsController::class, 'stop']);
         Route::get('users', [Admin\MonitorController::class, 'users']);
         Route::patch('users/{id}', [Admin\MonitorController::class, 'updateUser'])->whereNumber('id');
         Route::get('ai-activity', [Admin\MonitorController::class, 'aiActivity']);
