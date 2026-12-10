@@ -29,7 +29,15 @@ final readonly class GenerationRequest
         public ?string $move = null,
         /** The post that started the thread, when the reply is to a reply. */
         public ?Post $thread = null,
+        /** What was wrong with the previous draft, when this is a second try. */
+        public ?string $redo = null,
     ) {}
+
+    /** The same request again, with a note on what gave the first draft away. */
+    public function again(string $why): self
+    {
+        return new self($this->persona, $this->interest, $this->event, $this->replyTo, $this->message, $this->trend, $this->kind, $this->move, $this->thread, $why);
+    }
 
     /** A harmless request used to prove that a provider key and model work. */
     public static function connectionTest(): self

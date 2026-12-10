@@ -234,6 +234,149 @@ class AdminControlTest extends TestCase
         $this->assertSame($posts, DB::table('posts')->count());
     }
 
+    // --- Moving and copying between networks ----------------------------------------
+
+    /** Nothing may point from one network into another. */
+    private function assertNoLinksAcrossNetworks(): void
+    {
+        $crossing = fn (string $sql) => (int) DB::selectOne("select count(*) as n from {$sql}")->n;
+
+        foreach (['reply_to_id', 'root_id', 'repost_of_id'] as $link) {
+            $this->assertSame(0, $crossing("posts p join posts t on t.id = p.{$link} where t.network_id is not null and p.network_id is distinct from t.network_id"), $link);
+        }
+        $this->assertSame(0, $crossing('likes l join users u on u.id = l.user_id join posts p on p.id = l.post_id where u.network_id is not null and p.network_id is not null and u.network_id <> p.network_id'));
+        $this->assertSame(0, $crossing('follows f join users a on a.id = f.follower_id join users b on b.id = f.followed_id where a.network_id is not null and b.network_id is not null and a.network_id <> b.network_id'));
+        $this->assertSame(0, $crossing('posts p join users u on u.id = p.user_id where u.network_id is not null and p.network_id <> u.network_id'));
+    }
+
+    private function assertTotalsAreRight(): void
+    {
+        $now = $this->totals();
+        app(NetworkWiper::class)->recount();
+        $this->assertSame($now, $this->totals());
+    }
+
+    public function test_automated_profiles_and_their_posts_can_be_moved_to_another_network(): void
+    {
+        $world = $this->busyPlatform();
+        $desk = $world['acmeAi'][0];
+
+        $this->asOwner()->postJson("/api/admin/v1/networks/{$this->acme->id}/transfer", ['to' => $this->globex->id, 'mode' => 'move', 'what' => 'ai_accounts', 'confirm' => 'acme'])
+            ->assertOk()->assertJsonPath('data.transferred.profiles', 2)->assertJsonPath('data.transferred.members', 0)
+            ->assertJsonPath('data.transferred.posts', 2)->assertJsonPath('data.transferred.skipped', 0)->assertJsonPath('data.to.slug', 'globex');
+
+        $this->assertSame(0, DB::table('users')->where('network_id', $this->acme->id)->where('is_ai', true)->count());
+        $this->assertSame(2, DB::table('users')->where('network_id', $this->globex->id)->where('is_ai', true)->count());
+        $this->assertSame($this->globex->id, (int) DB::table('posts')->where('user_id', $desk->id)->whereNull('repost_of_id')->value('network_id'));
+        // Acme's members are where they were, with their posts.
+        $this->assertSame(4, DB::table('users')->where('network_id', $this->acme->id)->count());
+        $this->assertNotNull(Post::find($world['acmePost']->id));
+        // The desk's reply under a member's post came along as a post of its own.
+        $this->assertSame(1, DB::table('posts')->where('user_id', $world['acmeAi'][1]->id)->whereNull('reply_to_id')->where('depth', 0)->count());
+        // It still follows the shared profile, which every network sees.
+        $this->assertTrue(DB::table('follows')->where('follower_id', $desk->id)->where('followed_id', $world['shared'][0]->id)->exists());
+
+        $this->assertNoLinksAcrossNetworks();
+        $this->assertTotalsAreRight();
+    }
+
+    public function test_members_can_be_moved_and_sign_in_again_at_the_new_network(): void
+    {
+        $world = $this->busyPlatform();
+        $member = $world['acmePeople'][0];
+        $member->createToken('web');
+        // Someone at Globex already has this member's username: that member stays at Acme.
+        $taken = $world['acmePeople'][2];
+        User::factory()->in($this->globex)->create(['username' => strtoupper($taken->username)]);
+
+        $this->asOwner()->postJson("/api/admin/v1/networks/{$this->acme->id}/transfer", ['to' => $this->globex->id, 'mode' => 'move', 'what' => 'members', 'confirm' => 'acme'])
+            ->assertOk()->assertJsonPath('data.transferred.members', 2)->assertJsonPath('data.transferred.skipped', 1);
+
+        $this->assertSame($this->globex->id, $member->fresh()->network_id);
+        $this->assertSame($this->acme->id, $taken->fresh()->network_id);
+        $this->assertSame($this->acme->id, $world['admin']->fresh()->network_id);
+        $this->assertSame(0, DB::table('personal_access_tokens')->where('tokenable_id', $member->id)->count());
+        // Their thread came with them: the member's answer under the desk's reply is now a post of its own.
+        $this->assertSame($this->globex->id, (int) Post::find($world['acmePost']->id)->network_id);
+
+        $this->assertNoLinksAcrossNetworks();
+        $this->assertTotalsAreRight();
+    }
+
+    public function test_automated_profiles_and_posts_can_be_copied_and_the_original_network_is_untouched(): void
+    {
+        $world = $this->busyPlatform();
+        [$karim, $nadia] = $world['acmeAi']->all();
+        $deskPost = Post::query()->where('user_id', $karim->id)->whereNull('reply_to_id')->whereNull('repost_of_id')->sole();
+        app(PostPublisher::class)->publish($nadia, 'Desk to desk reply.', $deskPost);
+        app(Engagement::class)->like($nadia, $deskPost);
+        app(Engagement::class)->follow($nadia, $karim);
+        $acmeBefore = [DB::table('users')->where('network_id', $this->acme->id)->count(), DB::table('posts')->where('network_id', $this->acme->id)->count()];
+
+        $this->asOwner()->postJson("/api/admin/v1/networks/{$this->acme->id}/transfer", ['to' => $this->globex->id, 'mode' => 'copy', 'what' => 'ai_accounts'])
+            ->assertOk()->assertJsonPath('data.transferred.profiles', 2)->assertJsonPath('data.transferred.posts', 3);
+
+        $this->assertSame($acmeBefore, [DB::table('users')->where('network_id', $this->acme->id)->count(), DB::table('posts')->where('network_id', $this->acme->id)->count()]);
+
+        $copyOf = fn (User $u) => User::query()->where('network_id', $this->globex->id)->where('username', $u->username)->sole();
+        $karim2 = $copyOf($karim);
+        $nadia2 = $copyOf($nadia);
+        $this->assertTrue($karim2->is_ai);
+        $this->assertSame($karim->name, $karim2->name);
+        $this->assertSame($karim->ai_profile['primary_interest'], $karim2->ai_profile['primary_interest']);
+        $this->assertSame($karim->interests()->pluck('interests.id')->all(), $karim2->interests()->pluck('interests.id')->all());
+        $this->assertNotNull($karim2->ai_next_action_at);
+
+        // The thread between the two desks exists again, between the copies.
+        $post2 = Post::query()->where('user_id', $karim2->id)->where('body', $deskPost->body)->sole();
+        $reply2 = Post::query()->where('user_id', $nadia2->id)->where('body', 'Desk to desk reply.')->sole();
+        $this->assertSame($post2->id, $reply2->reply_to_id);
+        $this->assertSame($this->globex->id, $reply2->network_id);
+        $this->assertSame(1, (int) $post2->replies_count);
+        $this->assertSame(1, (int) $post2->likes_count);
+        $this->assertSame(1, (int) $karim2->followers_count);
+        // A reply to an Acme member was not that member's to copy: it stands alone.
+        $this->assertSame(1, Post::query()->where('user_id', $nadia2->id)->whereNull('reply_to_id')->where('body', 'Desk replies to a member.')->count());
+        $this->assertSame($deskPost->created_at->toDateTimeString(), $post2->created_at->toDateTimeString());
+
+        $this->assertNoLinksAcrossNetworks();
+        $this->assertTotalsAreRight();
+
+        // Copying again adds nothing: the usernames are already there.
+        $this->asOwner()->postJson("/api/admin/v1/networks/{$this->acme->id}/transfer", ['to' => $this->globex->id, 'mode' => 'copy', 'what' => 'ai_accounts'])
+            ->assertOk()->assertJsonPath('data.transferred.profiles', 0)->assertJsonPath('data.transferred.skipped', 2);
+    }
+
+    public function test_a_new_network_can_start_with_another_networks_profiles_and_posts(): void
+    {
+        $this->busyPlatform();
+
+        $created = $this->asOwner()->postJson('/api/admin/v1/networks', ['name' => 'Initech Circle', 'copy_from' => $this->acme->id])
+            ->assertCreated()->assertJsonPath('copied.profiles', 2)->assertJsonPath('copied.posts', 2);
+
+        $id = $created->json('data.id');
+        $this->assertSame(2, DB::table('users')->where('network_id', $id)->where('is_ai', true)->count());
+        $this->assertSame(0, DB::table('users')->where('network_id', $id)->where('is_ai', false)->where('role', 'user')->count());
+        $this->assertSame(2, DB::table('posts')->where('network_id', $id)->whereNull('repost_of_id')->count());
+        $this->assertNoLinksAcrossNetworks();
+    }
+
+    public function test_a_transfer_is_refused_without_confirmation_or_when_it_makes_no_sense(): void
+    {
+        $world = $this->busyPlatform();
+        $url = "/api/admin/v1/networks/{$this->acme->id}/transfer";
+
+        $this->asOwner()->postJson($url, ['to' => $this->globex->id, 'mode' => 'move', 'what' => 'both'])->assertStatus(422);
+        $this->asOwner()->postJson($url, ['to' => $this->globex->id, 'mode' => 'move', 'what' => 'both', 'confirm' => 'globex'])->assertStatus(422);
+        $this->asOwner()->postJson($url, ['to' => $this->acme->id, 'mode' => 'copy', 'what' => 'ai_accounts'])->assertStatus(422);
+        $this->asOwner()->postJson($url, ['to' => $this->globex->id, 'mode' => 'copy', 'what' => 'members'])->assertStatus(422);
+
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($world['admin'])->withHeader('X-Network', 'acme')->postJson($url, ['to' => $this->globex->id, 'mode' => 'copy', 'what' => 'ai_accounts'])->assertUnauthorized();
+
+        $this->assertSame(6, DB::table('users')->where('network_id', $this->acme->id)->count());
+    }
+
     // --- The photo library ---------------------------------------------------------
 
     private function upload(string $kind, int $count): void

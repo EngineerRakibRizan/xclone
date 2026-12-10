@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Ai\Persona\Behaviour;
 use App\Ai\Persona\Habits;
 use App\Ai\Persona\PersonaFactory;
+use App\Ai\Safety\StyleCheck;
 use App\Ai\PersonaActions;
 use App\Ai\Text\GenerationRequest;
 use App\Ai\Text\GenerationResult;
@@ -273,5 +274,87 @@ class LivelyFeedTest extends TestCase
 
         $this->assertSame('Agreed. It holds.', Habits::apply('Agreed. It holds.', $this->persona(['habits' => ['casing' => 'standard']])));
         $this->assertSame('agreed. it holds #Forex', Habits::apply('Agreed. It holds. #Forex', $lower));
+    }
+
+    // --- Reading as written by a person --------------------------------------------
+
+    public function test_drafts_that_read_as_machine_written_are_recognised(): void
+    {
+        $plain = $this->persona(['habits' => ['emoji' => 'never']]);
+        $emoji = $this->persona(['habits' => ['emoji' => 'often']]);
+
+        foreach ([
+            'Every new pattern we process brings a clearer view of how decentralised systems evolve. Excited to keep learning alongside all of you today!',
+            'There is always something wonderful about the way a simple match can bring so many people together. #Football #TheBeautifulGame',
+            'Parameter scaling: expanded capacity enables broader context retention. Inference latency: overhead increases proportionally.',
+            "In today's fast-paced markets, it's important to stay informed.",
+            'Great win! What a night! Football at its best.',
+            'Patience pays off — every single time.',
+            'Midfield control decides it #Football #Tactics',
+            'One for the purists #TheBeautifulGame',
+            'Here is what matters most about set pieces.',
+            'Solid shift from the back line today 🔥',
+        ] as $draft) {
+            $this->assertNotNull(StyleCheck::tell($draft, $plain), "Should be caught: {$draft}");
+        }
+
+        foreach ([
+            'honestly the hardest part of any plan is doing nothing when nothing needs doing',
+            'Set pieces. Every season people act surprised and every season it is set pieces.',
+            'not sure I buy it tbh. sounds right until you ask who benefits',
+            'Depends. On a calm week, sure. On a week like this one - no chance.',
+            'who else checks the same chart every ten minutes and learns nothing #forex',
+            'Good defending is boring to watch and that is fine!',
+        ] as $post) {
+            $this->assertNull(StyleCheck::tell($post, $plain), "Should pass: {$post}");
+        }
+
+        // An account that does use emoji may use one.
+        $this->assertNull(StyleCheck::tell('Solid shift from the back line today 🔥', $emoji));
+        // The writer is shown what good and bad look like.
+        $this->assertStringContainsString('How posts here sound', Prompts::system());
+        $this->assertStringContainsString('Never like these', Prompts::system());
+    }
+
+    public function test_a_machine_sounding_draft_is_written_once_more_and_only_a_good_one_is_posted(): void
+    {
+        $drafts = [];
+        $writer = function (array $answers) use (&$drafts) {
+            $drafts = [];
+            $this->app->instance(TextGenerator::class, new class($answers, $drafts) implements TextGenerator
+            {
+                public function __construct(private array $answers, private array &$asked) {}
+
+                public function generate(GenerationRequest $request): GenerationResult
+                {
+                    $this->asked[] = $request;
+
+                    return new GenerationResult($this->answers[count($this->asked) - 1], inputTokens: 100, outputTokens: 20);
+                }
+            });
+        };
+        $persona = $this->persona(['role' => 'voice', 'habits' => ['emoji' => 'never']]);
+
+        // First draft is cheerful marketing; the second is fine and is what gets posted.
+        $writer(["In today's fast-paced markets, it's important to stay informed!", 'half of this is patience and the other half is also patience']);
+        $action = app(PersonaActions::class)->post($persona);
+
+        $this->assertSame(AiAction::PUBLISHED, $action->status);
+        $this->assertSame('half of this is patience and the other half is also patience', Post::find($action->post_id)->body);
+        $this->assertCount(2, $drafts);
+        $this->assertNull($drafts[0]->redo);
+        $this->assertStringContainsString('fast-paced', $drafts[1]->redo);
+        $this->assertStringContainsString('thrown away', Prompts::user($drafts[1]));
+        // Both drafts were paid for, and the record says so.
+        $this->assertSame(200, $action->input_tokens);
+
+        // Two bad drafts in a row: nothing is posted.
+        $writer(['Excited to share this with all of you!', 'What a fascinating time to be watching the markets.']);
+        $posts = Post::count();
+        $blocked = app(PersonaActions::class)->post($persona);
+
+        $this->assertSame(AiAction::BLOCKED, $blocked->status);
+        $this->assertSame('sounds_written', $blocked->reason);
+        $this->assertSame($posts, Post::count());
     }
 }

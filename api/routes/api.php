@@ -113,6 +113,7 @@ Route::prefix('admin/v1')->group(function () {
         Route::get('networks/{id}', [Admin\NetworkController::class, 'show'])->whereNumber('id');
         Route::patch('networks/{id}', [Admin\NetworkController::class, 'update'])->whereNumber('id');
         Route::post('networks/{id}/suspend', [Admin\NetworkController::class, 'suspend'])->whereNumber('id');
+        Route::post('networks/{id}/transfer', [Admin\NetworkController::class, 'transfer'])->whereNumber('id');
         Route::post('networks/{id}/wipe', [Admin\NetworkController::class, 'wipe'])->whereNumber('id');
         Route::post('networks/{id}/reactivate', [Admin\NetworkController::class, 'reactivate'])->whereNumber('id');
         Route::get('networks/{id}/ai-accounts', [Admin\NetworkController::class, 'aiAccounts'])->whereNumber('id');

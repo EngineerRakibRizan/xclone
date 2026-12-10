@@ -169,6 +169,7 @@ class AiEngineTest extends TestCase
 
         foreach ($lines as $line) {
             $verdict = $gate->check(str_replace(['{name}', '{line}'], ['Gold', 'patience beats speed.'], $line), $persona);
+                $this->assertNull(\App\Ai\Safety\StyleCheck::tell(str_replace(['{name}', '{line}'], ['Gold', 'patience beats speed.'], $line), $persona), "Reads as machine-written: {$line}");
             $this->assertTrue($verdict->allowed, "Template line blocked ({$verdict->reason}): {$line}");
         }
     }

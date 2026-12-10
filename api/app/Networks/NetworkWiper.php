@@ -51,9 +51,22 @@ class NetworkWiper
             $this->recount();
         });
 
-        Storage::disk('public')->delete($files);
+        Storage::disk('public')->delete($this->unused($files));
 
         return $deleted;
+    }
+
+    /** Of these pictures, the ones no remaining account still shows (a copied profile shares its original's). */
+    private function unused(array $files): array
+    {
+        if ($files === []) {
+            return [];
+        }
+
+        $inUse = DB::table('users')->whereIn('avatar_path', $files)->pluck('avatar_path')
+            ->merge(DB::table('users')->whereIn('cover_path', $files)->pluck('cover_path'))->all();
+
+        return array_values(array_diff($files, $inUse));
     }
 
     /**
@@ -79,7 +92,7 @@ class NetworkWiper
             $this->recount();
         });
 
-        Storage::disk('public')->delete($files);
+        Storage::disk('public')->delete($this->unused($files));
 
         return $deleted;
     }

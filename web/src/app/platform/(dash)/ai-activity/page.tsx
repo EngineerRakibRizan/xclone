@@ -28,6 +28,7 @@ const REASON: Record<string, string> = {
   no_news: "No headline to report",
   politics_no_reply: "Politics accounts do not reply",
   sensitive_context: "The post looked like someone in distress",
+  sounds_written: "Read as machine-written, even after a second try",
 };
 
 const when = (iso: string) => new Date(iso).toLocaleString("en", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });

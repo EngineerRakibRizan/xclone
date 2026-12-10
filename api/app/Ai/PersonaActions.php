@@ -6,6 +6,7 @@ use App\Ai\Cost\CostGovernor;
 use App\Ai\Media\MediaLibrary;
 use App\Ai\Persona\Behaviour;
 use App\Ai\Safety\SafetyGate;
+use App\Ai\Safety\StyleCheck;
 use App\Ai\Text\GenerationFailed;
 use App\Ai\Text\GenerationRequest;
 use App\Ai\Text\TextGenerators;
@@ -350,6 +351,28 @@ class PersonaActions
             'cost_usd' => $this->governor->costOf($result),
             'own_key' => $ownKey,
         ];
+
+        // A draft that reads as written by a company or a machine is written
+        // once more, with a note on what gave it away. If the second try has
+        // the same problem, nothing is posted.
+        if ($tell = StyleCheck::tell($result->text, $persona)) {
+            try {
+                $result = $generator->generate($request->again($tell));
+            } catch (GenerationFailed $e) {
+                report($e);
+
+                return $this->log($persona, $type, AiAction::FAILED, 'provider_error', event: $request->event, target: $request->replyTo, usage: $usage);
+            }
+
+            $usage['input_tokens'] += $result->inputTokens;
+            $usage['output_tokens'] += $result->outputTokens;
+            $usage['cache_read_tokens'] += $result->cacheReadTokens;
+            $usage['cost_usd'] += $this->governor->costOf($result);
+
+            if (StyleCheck::tell($result->text, $persona)) {
+                return $this->log($persona, $type, AiAction::BLOCKED, 'sounds_written', event: $request->event, target: $request->replyTo, usage: $usage);
+            }
+        }
 
         $verdict = $this->gate->check($result->text, $persona);
 

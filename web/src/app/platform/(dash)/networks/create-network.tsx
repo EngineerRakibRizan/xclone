@@ -10,7 +10,7 @@ import { Input, Notice, Panel, Select } from "@/components/admin/kit";
 import { Button } from "@/components/ui";
 
 /** Name and logo in, working network out. Everything else is optional. */
-export function CreateNetwork({ startOpen }: { startOpen: boolean }) {
+export function CreateNetwork({ startOpen, networks }: { startOpen: boolean; networks: { id: number; name: string }[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(startOpen);
   const [pending, setPending] = useState(false);
@@ -64,6 +64,23 @@ export function CreateNetwork({ startOpen }: { startOpen: boolean }) {
         </Select>
         <Input label="Administrator's email" name="admin_email" type="email" placeholder="owner@business.com" hint="Optional. They are emailed a link to choose a password." />
         <Input label="Administrator's name" name="admin_name" maxLength={50} />
+        {networks.length > 0 ? (
+          <div className="sm:col-span-2">
+            <Select
+              label="Start with profiles and posts from"
+              name="copy_from"
+              defaultValue=""
+              hint="Optional. The new network gets its own copies of that network's automated profiles and everything they posted, so it does not start empty. Members are never copied."
+            >
+              <option value="">Nothing: start empty</option>
+              {networks.map((network) => (
+                <option key={network.id} value={network.id}>
+                  {network.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+        ) : null}
 
         {error ? (
           <div className="sm:col-span-2">

@@ -28,7 +28,7 @@ async function Networks({ searchParams }: { searchParams: PageProps<"/platform/n
 
   return (
     <div className="space-y-5">
-      <CreateNetwork startOpen={params.new === "1" || meta.total === 0} />
+      <CreateNetwork startOpen={params.new === "1" || meta.total === 0} networks={data.map(({ id, name }) => ({ id, name }))} />
 
       <section aria-label="All networks" className="rounded-2xl border border-line bg-bg">
         <form className="flex items-center gap-3 border-b border-line px-5 py-3">

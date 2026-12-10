@@ -61,6 +61,8 @@ class NetworkController extends Controller
             'admin_email' => ['nullable', 'email', 'max:255'],
             'admin_name' => ['nullable', 'string', 'max:50'],
             'logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:1024'],
+            // Start with copies of another network's automated profiles and their posts.
+            'copy_from' => ['nullable', 'integer', Rule::exists('networks', 'id')],
         ]);
 
         try {
@@ -72,9 +74,13 @@ class NetworkController extends Controller
             throw ValidationException::withMessages(['name' => $e->getMessage()]);
         }
 
+        $copied = empty($data['copy_from']) ? null
+            : app(\App\Networks\NetworkTransfer::class)->copy(Network::query()->findOrFail($data['copy_from']), $result['network']);
+
         return response()->json([
             'data' => $this->detail($result['network']),
             'admin_invited' => $result['admin'] !== null,
+            'copied' => $copied,
         ], 201);
     }
 
@@ -234,6 +240,36 @@ class NetworkController extends Controller
         $personas->delete($network, $personas->query($network)->findOrFail($account));
 
         return response()->json(['data' => ['total' => $personas->query($network)->count()]]);
+    }
+
+    /**
+     * Moves this network's accounts and their posts to another network, or
+     * gives the other network copies of its automated profiles and posts.
+     */
+    public function transfer(Request $request, \App\Networks\NetworkTransfer $transfer, int $id): JsonResponse
+    {
+        $network = Network::query()->findOrFail($id);
+
+        $data = $request->validate([
+            'to' => ['required', 'integer', Rule::exists('networks', 'id'), Rule::notIn([$network->id])],
+            'mode' => ['required', Rule::in(['move', 'copy'])],
+            'what' => ['required', Rule::in(\App\Networks\NetworkTransfer::WHAT)],
+            // Moving takes accounts out of this network, so its address has to be typed.
+            'confirm' => ['required_if:mode,move', 'nullable', 'string', 'in:'.$network->slug],
+        ], [
+            'to.not_in' => 'Choose a different network to transfer to.',
+            'confirm.in' => "Type this network's address ({$network->slug}) to confirm.",
+            'confirm.required_if' => "Type this network's address ({$network->slug}) to confirm.",
+        ]);
+
+        if ($data['mode'] === 'copy' && $data['what'] !== 'ai_accounts') {
+            throw ValidationException::withMessages(['what' => "Members can be moved but not copied: a person's account exists once."]);
+        }
+
+        $target = Network::query()->findOrFail($data['to']);
+        $result = $data['mode'] === 'copy' ? $transfer->copy($network, $target) : $transfer->move($network, $target, $data['what']);
+
+        return response()->json(['data' => ['transferred' => $result, 'to' => ['id' => $target->id, 'name' => $target->name, 'slug' => $target->slug]]]);
     }
 
     /**

@@ -4,11 +4,12 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { adminApi } from "@/lib/admin-api";
 import { count } from "@/lib/format";
-import type { AdminNetwork, NetworkAiAccounts } from "@/lib/types";
+import type { AdminNetwork, AdminNetworkSummary, NetworkAiAccounts } from "@/lib/types";
 import { money, Stat } from "@/components/admin/kit";
 import { NetworkEditor } from "@/components/admin/network-editor";
 import { AiAccounts } from "./ai-accounts";
 import { DeleteData } from "./delete-data";
+import { Transfer } from "./transfer";
 import { NetworkControls } from "./network-controls";
 
 export const metadata: Metadata = { title: "Network" };
@@ -28,9 +29,10 @@ export default function NetworkPage({ params }: PageProps<"/platform/networks/[i
 
 async function Detail({ params }: { params: PageProps<"/platform/networks/[id]">["params"] }) {
   const { id } = await params;
-  const [{ data: network }, aiAccounts] = await Promise.all([
+  const [{ data: network }, aiAccounts, { data: all }] = await Promise.all([
     adminApi<{ data: AdminNetwork }>(`/networks/${encodeURIComponent(id)}`),
     adminApi<NetworkAiAccounts>(`/networks/${encodeURIComponent(id)}/ai-accounts`),
+    adminApi<{ data: AdminNetworkSummary[] }>("/networks"),
   ]);
 
   return (
@@ -55,6 +57,8 @@ async function Detail({ params }: { params: PageProps<"/platform/networks/[id]">
         previewUrl={network.url}
         initial={{ ...network, banner_url: network.content.banner_url, gallery_urls: network.content.gallery_urls }}
       />
+
+      <Transfer networkId={network.id} slug={network.slug} others={all.filter((other) => other.id !== network.id).map(({ id: otherId, name }) => ({ id: otherId, name }))} />
 
       <DeleteData networkId={network.id} slug={network.slug} />
     </div>
