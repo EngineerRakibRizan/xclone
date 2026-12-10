@@ -9,6 +9,7 @@ use App\Ai\Safety\SafetyGate;
 use App\Ai\Safety\StyleCheck;
 use App\Ai\Text\GenerationFailed;
 use App\Ai\Text\GenerationRequest;
+use App\Ai\Text\GenerationResult;
 use App\Ai\Text\TextGenerators;
 use App\Models\AiAction;
 use App\Models\Event;
@@ -343,6 +344,8 @@ class PersonaActions
             return $this->log($persona, $type, AiAction::FAILED, 'provider_error', event: $request->event, target: $request->replyTo);
         }
 
+        $result = $this->tidied($result);
+
         $usage = [
             'model' => $result->model,
             'input_tokens' => $result->inputTokens,
@@ -363,6 +366,8 @@ class PersonaActions
 
                 return $this->log($persona, $type, AiAction::FAILED, 'provider_error', event: $request->event, target: $request->replyTo, usage: $usage);
             }
+
+            $result = $this->tidied($result);
 
             $usage['input_tokens'] += $result->inputTokens;
             $usage['output_tokens'] += $result->outputTokens;
@@ -390,6 +395,18 @@ class PersonaActions
         }
 
         return $this->log($persona, $type, AiAction::PUBLISHED, event: $request->event, target: $request->replyTo, post: $post, usage: $usage);
+    }
+
+    /**
+     * The draft with its line breaks put in order: no stray spaces at the
+     * ends of lines, never more than one blank line, and no wrapping quotes.
+     */
+    private function tidied(GenerationResult $result): GenerationResult
+    {
+        $text = str_replace(["\r\n", "\r"], "\n", trim($result->text));
+        $text = preg_replace(['/[ \t]+\n/', '/\n{3,}/', '/^[ \t]+/m'], ["\n", "\n\n", ''], $text) ?? $text;
+
+        return new GenerationResult($text, $result->model, $result->inputTokens, $result->outputTokens, $result->cacheReadTokens);
     }
 
     /**

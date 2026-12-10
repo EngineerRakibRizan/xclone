@@ -13,10 +13,17 @@ use App\Models\Interest;
  */
 class TemplateGenerator implements TextGenerator
 {
+    /** A way in, for a line that starts lower case. */
     private const OPENERS = [
-        'Worth saying again:', 'A thought for this session:', 'Something I keep coming back to:',
-        'Small reminder:', 'Unpopular but true:', 'Note to self:', 'One for the notebook:',
-        'Keeping it simple today:', 'Thinking out loud:', 'Easy to forget:',
+        'Say it again:', 'Small reminder:', 'Unpopular but true:', 'Note to self:', 'Thinking out loud:',
+        'Easy to forget:', 'ok so', 'Funny thing is,', 'Hot take maybe, but', 'Nobody asked, but',
+    ];
+
+    /** A short second line, set apart from the thought by a blank line. */
+    private const CLOSERS = [
+        'People forget that.', 'nobody wants to hear it though', 'Every single time.', 'That is the whole trick.',
+        'and yet here we are', 'Not a popular view, I know.', 'Simple. Not easy.', 'Still true.', 'Worth repeating.',
+        'funny how that works',
     ];
 
     private const TOPICS = [
@@ -222,10 +229,20 @@ class TemplateGenerator implements TextGenerator
         'A heavy session for {name}. The plan made on a calm day is the one to trust now.',
     ];
 
+    /** Reactions that add nothing to the headline they sit above. */
     private const NEWS = [
-        'Reading this one carefully before forming a view. The headline is the start of the story, not the whole of it.',
-        'Worth following. I would want the primary source before drawing any conclusions.',
+        'Reading this one properly before I say anything. The headline is never the whole story.',
+        'Worth following. I want the primary source before drawing conclusions.',
         'Noted. The detail usually matters more than the headline here.',
+        "Did not expect this one.\n\nWant to see how it looks once the dust settles.",
+        'Big if it holds. Too early to say it does.',
+        "Everyone will have a take by tonight.\n\nMost of them will age badly.",
+        'not surprised, honestly. the signs were there',
+        "Headline first, details later.\n\nThe details are where it gets interesting.",
+        'This will get more attention than it deserves, or less. Never the right amount.',
+        'Saving this to come back to when more is known.',
+        'Interesting timing.',
+        'ok this one I did not see coming',
     ];
 
     /** Strictly neutral: no side taken, nothing added to the headline. */
@@ -236,21 +253,26 @@ class TemplateGenerator implements TextGenerator
         'Sharing for awareness. Details may change as more is confirmed.',
     ];
 
-    /** Wrapped round a topic line to put it up for debate. {line} starts lower case. */
+    /** Wrapped round a topic line to put it up for debate. {line} starts lower case, {Line} with a capital. */
     private const DISCUSSION = [
-        'A view some will disagree with: {line} Does that match what you see?',
         'I keep hearing the opposite, but {line} Agree or disagree?',
-        'Putting this up for debate: {line} Where would you push back?',
         'Tell me if I have this wrong: {line}',
-        'Maybe an unpopular take, but {line} Who sees it differently?',
+        "{Line}\n\nAgree or not?",
+        "{Line}\n\nWhere would you push back?",
+        'Might be alone on this, but {line}',
+        "{Line}\n\nwho sees it differently?",
         'Curious whether this holds for others too: {line}',
+        'Change my mind: {line}',
     ];
 
     /** A question about a headline, adding nothing to it. */
     private const NEWS_QUESTIONS = [
         'What do people make of this one? Curious how others read it.',
-        'Does this change anything, or is it mostly noise? Interested in other views.',
+        'Does this change anything, or is it mostly noise?',
         'Who has read past the headline on this? What stood out?',
+        'Genuine question: who does this actually affect?',
+        'Is this as big as it sounds, or does it just sound big?',
+        'what am I missing here?',
     ];
 
     /**
@@ -398,7 +420,10 @@ class TemplateGenerator implements TextGenerator
                 default => self::NEWS,
             };
 
-            return new GenerationResult(self::pick($lines).' #'.$topic['tag']);
+            // A hashtag on some reactions only, and always on the neutral politics lines.
+            $tag = $request->interest === Interest::POLITICS || random_int(1, 100) <= 40 ? ' #'.$topic['tag'] : '';
+
+            return new GenerationResult(self::pick($lines).$tag);
         }
 
         if ($topic['lines'] === []) {
@@ -406,7 +431,7 @@ class TemplateGenerator implements TextGenerator
         }
 
         // Hashtags on some posts only, as on any real timeline.
-        $tag = random_int(1, 100) <= 55 ? ' #'.$topic['tag'] : '';
+        $tag = random_int(1, 100) <= 35 ? ' #'.$topic['tag'] : '';
 
         if ($request->kind === 'question' && ! empty($topic['questions'])) {
             return new GenerationResult(self::pick($topic['questions']).$tag);
@@ -417,15 +442,26 @@ class TemplateGenerator implements TextGenerator
             $line = self::pick($topic['lines']);
 
             return new GenerationResult((str_ends_with($line, '?')
-                ? mb_strtoupper(mb_substr($line, 0, 1)).mb_substr($line, 1)
-                : str_replace('{line}', $line, self::pick(self::DISCUSSION))).$tag);
+                ? self::capital($line)
+                : str_replace(['{line}', '{Line}'], [$line, self::capital($line)], self::pick(self::DISCUSSION))).$tag);
         }
 
-        // Sometimes with a lead-in, sometimes just the thought.
+        // Mostly just the thought. Sometimes a way in, sometimes a second
+        // line set apart below it, as posts are laid out on any timeline.
         $line = self::pick($topic['lines']);
-        $text = random_int(1, 100) <= 50 ? self::pick(self::OPENERS).' '.$line : mb_strtoupper(mb_substr($line, 0, 1)).mb_substr($line, 1);
+        $roll = random_int(1, 100);
+        $text = match (true) {
+            $roll <= 45 => self::capital($line),
+            $roll <= 70 => self::pick(self::OPENERS).' '.$line,
+            default => self::capital($line)."\n\n".self::pick(self::CLOSERS),
+        };
 
         return new GenerationResult($text.$tag);
+    }
+
+    private static function capital(string $line): string
+    {
+        return mb_strtoupper(mb_substr($line, 0, 1)).mb_substr($line, 1);
     }
 
     /** @param list<string> $options */

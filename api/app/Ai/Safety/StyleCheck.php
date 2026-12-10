@@ -71,8 +71,21 @@ final class StyleCheck
             return 'labelled points, like a slide';
         }
 
-        if (preg_match('/^(as an? |here\'s |here is |in summary|overall,)/i', $text) || preg_match('/^["“].*["”]$/us', $text) || str_contains($text, "\n\n")) {
-            return 'an opening or layout people do not use in a quick post';
+        if (preg_match('/^(as an? |here\'s |here is |in summary|overall,)/i', $text) || preg_match('/^["“].*["”]$/us', $text)) {
+            return 'an opening people do not use in a quick post';
+        }
+
+        // One break, or a short list, is how people lay a post out. Markdown,
+        // numbered points and paragraph after paragraph are how documents are.
+        $text = str_replace("\r", '', $text);
+        if (preg_match('/\*\*|__|^#{1,6} |^\s*[•*] /mu', $text)) {
+            return 'markdown or bullet symbols';
+        }
+        if (preg_match_all('/^\s*\d+[.)] /mu', $text) >= 2) {
+            return 'numbered points';
+        }
+        if (preg_match_all('/^- /mu', $text) > 4 || substr_count(preg_replace('/\n{2,}/', "\n\n", $text), "\n\n") > 2 || preg_match('/\n{3,}/', $text)) {
+            return 'a layout with too many parts for a post';
         }
 
         return null;

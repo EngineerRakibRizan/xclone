@@ -80,6 +80,8 @@ class NetworkTransfer
                 where p.id in ({$posts}) and target.id = p.repost_of_id and target.network_id = ? and target.id not in ({$posts})", [$from->id]);
             DB::statement("delete from likes where post_id in ({$posts}) and user_id in ({$staying})");
             DB::statement("delete from likes l using posts p where l.user_id in ({$users}) and p.id = l.post_id and p.network_id = ? and p.id not in ({$posts})", [$from->id]);
+            DB::statement("delete from bookmarks where post_id in ({$posts}) and user_id in ({$staying})");
+            DB::statement("delete from bookmarks b using posts p where b.user_id in ({$users}) and p.id = b.post_id and p.network_id = ? and p.id not in ({$posts})", [$from->id]);
             DB::statement("delete from follows where (follower_id in ({$users}) and followed_id in ({$staying})) or (followed_id in ({$users}) and follower_id in ({$staying}))");
 
             // Private conversations with someone who stays cannot follow; the rest move along.
@@ -97,6 +99,8 @@ class NetworkTransfer
 
             DB::statement("update posts set network_id = ? where id in ({$posts})", [$to->id]);
             DB::statement("update post_media set network_id = ? where post_id in ({$posts})", [$to->id]);
+            // What the old network's members saw of these posts stays behind with them.
+            DB::statement("delete from post_view_counts where post_id in ({$posts})");
             DB::statement("update ai_actions set network_id = ? where network_id = ? and user_id in ({$users})", [$to->id, $from->id]);
             DB::statement("update users set network_id = ? where id in ({$users})", [$to->id]);
 

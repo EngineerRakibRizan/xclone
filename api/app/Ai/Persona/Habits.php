@@ -120,6 +120,35 @@ final class Habits
         return ['terse' => 'Keep it to one short line.', 'medium' => 'One or two sentences.', 'long' => 'Two to four sentences.'][$length];
     }
 
+    /** How a post is laid out, in the writer's words. */
+    public const LAYOUTS = [
+        'line' => 'Layout: one unbroken paragraph, no line breaks.',
+        'break' => 'Layout: two parts with one blank line between them. The first line says the thing. The second is short and lands it: the turn, the catch, the punchline or the question. Each part is a line of its own, not a paragraph.',
+        'list' => 'Layout: a short lead-in line, a blank line, then two or three lines that each start with "- " and run a few words. Nothing after the list.',
+        'long' => 'Layout: two short paragraphs with one blank line between them, three to five sentences in all and under 380 characters. The first sets out the view, the second gives the reason or the catch.',
+    ];
+
+    /**
+     * The layout for one post. Most posts are a single line; the rest break
+     * the way posts do on any timeline, so a feed is not a wall of one shape.
+     * A profile that writes at length gets the longer layouts more often.
+     *
+     * @param  bool  $reaction  the post reacts to a headline or a market move
+     */
+    public static function layoutFor(User $profile, bool $reaction = false, ?int $roll = null): string
+    {
+        $usual = self::of($profile)['length'];
+
+        $odds = match (true) {
+            $reaction => ['line' => 68, 'break' => 32],
+            $usual === 'terse' => ['line' => 74, 'break' => 22, 'list' => 4],
+            $usual === 'long' => ['line' => 40, 'break' => 24, 'list' => 10, 'long' => 26],
+            default => ['line' => 60, 'break' => 24, 'list' => 7, 'long' => 9],
+        };
+
+        return Behaviour::weighted($odds, $roll);
+    }
+
     /**
      * Applies the habits a fixed phrase can carry (casing and the final full
      * stop), for the built-in writer. Hashtags are left as they are.

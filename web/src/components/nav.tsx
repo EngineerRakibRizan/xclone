@@ -3,18 +3,19 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
-import { Feather, House, Mail, Search, Settings, UserRound, type LucideIcon } from "lucide-react";
+import { Bookmark, Feather, House, Mail, Search, Settings, UserRound, type LucideIcon } from "lucide-react";
 import { cx } from "@/lib/format";
 import { BrandLogo } from "./brand";
 import { UnreadBadge } from "./unread-badge";
 import { buttonClass } from "./ui";
 
-type Item = { href: string; label: string; icon: LucideIcon; match: (path: string) => boolean; badge?: boolean };
+type Item = { href: string; label: string; icon: LucideIcon; match: (path: string) => boolean; badge?: boolean; /** Left off the phone's bottom bar, which has room for five. */ sideOnly?: boolean };
 
 const ITEMS: Item[] = [
   { href: "/home", label: "Home", icon: House, match: (path) => path === "/home" },
-  { href: "/explore", label: "Explore", icon: Search, match: (path) => path.startsWith("/explore") },
+  { href: "/explore", label: "Explore", icon: Search, match: (path) => path.startsWith("/explore") || path.startsWith("/news") },
   { href: "/messages", label: "Messages", icon: Mail, match: (path) => path.startsWith("/messages"), badge: true },
+  { href: "/bookmarks", label: "Bookmarks", icon: Bookmark, match: (path) => path.startsWith("/bookmarks"), sideOnly: true },
   { href: "/profile", label: "Profile", icon: UserRound, match: (path) => path === "/profile" || path.startsWith("/u/") },
   { href: "/settings", label: "Settings", icon: Settings, match: (path) => path.startsWith("/settings") },
 ];
@@ -27,7 +28,7 @@ type Layout = "side" | "bottom";
  * the fallback is the same links with none highlighted.
  */
 function Links({ layout, pathname }: { layout: Layout; pathname: string | null }) {
-  return ITEMS.map(({ href, label, icon: Icon, match, badge }) => {
+  return ITEMS.filter((item) => layout === "side" || !item.sideOnly).map(({ href, label, icon: Icon, match, badge }) => {
     const active = pathname !== null && match(pathname);
     const icon = (
       <span className="relative flex">

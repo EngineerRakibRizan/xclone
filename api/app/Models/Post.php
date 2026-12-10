@@ -194,6 +194,14 @@ class Post extends Model
             );
         }
 
+        // How often this network's members have seen it.
+        $query->selectSub(
+            DB::table('post_view_counts')->select('views_count')
+                ->whereColumn('post_view_counts.post_id', 'posts.id')
+                ->where('post_view_counts.network_id', $networkId)->limit(1),
+            'net_views'
+        );
+
         return $query;
     }
 
@@ -220,6 +228,12 @@ class Post extends Model
                     ->where('viewer_reposts.user_id', $viewer->id)
                     ->whereNull('viewer_reposts.deleted_at')->limit(1),
                 'viewer_reposted'
+            )
+            ->selectSub(
+                DB::table('bookmarks')->selectRaw('1')
+                    ->whereColumn('bookmarks.post_id', 'posts.id')
+                    ->where('bookmarks.user_id', $viewer->id)->limit(1),
+                'viewer_bookmarked'
             );
     }
 }

@@ -14,6 +14,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
@@ -60,6 +61,8 @@ class NetworkController extends Controller
             'landing_template' => ['nullable', Rule::in(config('xclone.landing_templates'))],
             'admin_email' => ['nullable', 'email', 'max:255'],
             'admin_name' => ['nullable', 'string', 'max:50'],
+            // Given: the administrator signs in with it straight away. Left out: they are emailed a link.
+            'admin_password' => ['nullable', 'string', Password::min(8), 'max:200'],
             'logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:1024'],
             // Start with copies of another network's automated profiles and their posts.
             'copy_from' => ['nullable', 'integer', Rule::exists('networks', 'id')],
@@ -79,7 +82,8 @@ class NetworkController extends Controller
 
         return response()->json([
             'data' => $this->detail($result['network']),
-            'admin_invited' => $result['admin'] !== null,
+            'admin_invited' => $result['admin'] !== null && empty($data['admin_password']),
+            'admin_ready' => $result['admin'] !== null && ! empty($data['admin_password']),
             'copied' => $copied,
         ], 201);
     }
@@ -258,10 +262,11 @@ class NetworkController extends Controller
             'email' => ['required', 'email', 'max:255'],
             'name' => ['nullable', 'string', 'max:50'],
             'role' => ['required', Rule::in(['network_admin', 'operator'])],
+            'password' => ['nullable', 'string', Password::min(8), 'max:200'],
         ]);
 
         try {
-            $this->provisioner->addAdministrator($network, $data['email'], $data['name'] ?? null, $data['role']);
+            $this->provisioner->addAdministrator($network, $data['email'], $data['name'] ?? null, $data['role'], $data['password'] ?? null);
         } catch (InvalidArgumentException $e) {
             throw ValidationException::withMessages(['email' => $e->getMessage()]);
         }
@@ -278,6 +283,24 @@ class NetworkController extends Controller
 
         $member->role = $data['role'];
         $member->save();
+
+        return response()->json(['data' => $this->team($network)]);
+    }
+
+    /**
+     * Gives an administrator or operator a new password. They are signed out
+     * everywhere, and an invitation that was never opened counts as accepted.
+     */
+    public function setStaffPassword(Request $request, int $id, int $user): JsonResponse
+    {
+        $network = Network::query()->findOrFail($id);
+        $member = User::query()->people()->where('network_id', $network->id)
+            ->whereIn('role', ['network_admin', 'operator'])->findOrFail($user);
+        $data = $request->validate(['password' => ['required', 'string', Password::min(8), 'max:200']]);
+
+        $member->forceFill(['password' => $data['password'], 'email_verified_at' => $member->email_verified_at ?? now()])->save();
+        $member->tokens()->delete();
+        DB::table('email_tokens')->where('user_id', $member->id)->delete();
 
         return response()->json(['data' => $this->team($network)]);
     }

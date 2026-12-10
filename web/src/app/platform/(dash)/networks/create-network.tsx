@@ -62,8 +62,11 @@ export function CreateNetwork({ startOpen, networks }: { startOpen: boolean; net
             </option>
           ))}
         </Select>
-        <Input label="Administrator's email" name="admin_email" type="email" placeholder="owner@business.com" hint="Optional. They are emailed a link to choose a password." />
+        <Input label="Administrator's email" name="admin_email" type="email" placeholder="owner@business.com" hint="Optional. The business owner who will run this network." />
         <Input label="Administrator's name" name="admin_name" maxLength={50} />
+        <div className="sm:col-span-2">
+          <Input label="Administrator's password" name="admin_password" type="text" minLength={8} maxLength={200} autoComplete="off" hint="Optional, at least 8 characters. Set one and they can sign in straight away; leave it empty and they are emailed a link to choose their own. You can change it later under Team." />
+        </div>
         {networks.length > 0 ? (
           <div className="sm:col-span-2">
             <Select

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight, BadgeCheck, FlaskConical, Newspaper } from "lucide-react";
 import { cx } from "@/lib/format";
 import type { PostEvent } from "@/lib/types";
@@ -13,7 +14,23 @@ function clock(iso: string): string {
  * from the data provider. AI-written text above it is commentary and is not
  * allowed to contain prices at all, so the two can't be confused.
  */
-export function EventCard({ event }: { event: PostEvent }) {
+export function EventCard({ event, compact = false }: { event: PostEvent; compact?: boolean }) {
+  // In a feed, a headline is one quiet line that opens the story's page, so
+  // several posts about the same story do not stack the same card.
+  if (event.kind === "news" && compact && !event.image_url) {
+    return (
+      <Link
+        href={`/news/${event.id}`}
+        data-interactive
+        className="mt-2 flex items-center gap-2 rounded-xl border border-line px-3 py-2 text-[0.875rem] leading-snug transition-colors hover:bg-surface"
+      >
+        <Newspaper size={15} className="shrink-0 text-ink-3" aria-hidden="true" />
+        <span className="min-w-0 truncate font-semibold text-ink">{event.title}</span>
+        <span className="shrink-0 text-ink-3">{event.source}</span>
+      </Link>
+    );
+  }
+
   if (event.kind === "news") {
     const content = (
       <>
@@ -30,18 +47,11 @@ export function EventCard({ event }: { event: PostEvent }) {
       </>
     );
 
-    return event.url ? (
-      <a
-        href={event.url}
-        target="_blank"
-        rel="noopener noreferrer nofollow"
-        data-interactive
-        className="mt-3 block overflow-hidden rounded-2xl border border-line transition-colors hover:bg-surface"
-      >
+    // Opens the story's page here, which carries the link out to the report.
+    return (
+      <Link href={`/news/${event.id}`} data-interactive className="mt-3 block overflow-hidden rounded-2xl border border-line transition-colors hover:bg-surface">
         {content}
-      </a>
-    ) : (
-      <div className="mt-3 overflow-hidden rounded-2xl border border-line">{content}</div>
+      </Link>
     );
   }
 

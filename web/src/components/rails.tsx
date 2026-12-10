@@ -2,8 +2,8 @@ import Link from "next/link";
 import { MoreHorizontal, ShieldCheck, Headset } from "lucide-react";
 import { UnreadBadge } from "./unread-badge";
 import { api, getMe } from "@/lib/api";
-import { count } from "@/lib/format";
-import type { Trend, User } from "@/lib/types";
+import { count, timeAgoLong } from "@/lib/format";
+import type { Story, Trend, User } from "@/lib/types";
 import { Avatar } from "./avatar";
 import { linkClass } from "./ui";
 import { UserRow } from "./user-row";
@@ -95,8 +95,66 @@ export function TrendList({ trends }: { trends: Trend[] }) {
   );
 }
 
+/** The faces of a few accounts talking about a story, overlapped. */
+function Voices({ voices }: { voices: Story["voices"] }) {
+  if (voices.length === 0) return null;
+
+  return (
+    <span className="mr-1.5 flex shrink-0" aria-hidden="true">
+      {voices.map((voice, index) => (
+        <Avatar key={voice.id} user={voice} size={18} className={index > 0 ? "-ml-1.5 ring-2 ring-bg" : "ring-2 ring-bg"} />
+      ))}
+    </span>
+  );
+}
+
+/** Headlines people here are talking about, each with its age, topic and post count. */
+export function StoryList({ stories }: { stories: Story[] }) {
+  return (
+    <ol>
+      {stories.map((story) => (
+        <li key={story.id}>
+          <Link href={`/news/${story.id}`} className="block px-4 py-2.5 transition-colors duration-150 hover:bg-ink/[0.03]">
+            <span className="block font-bold leading-snug text-ink">{story.title}</span>
+            <span className="mt-1.5 flex items-start text-[0.8125rem] leading-[18px] text-ink-3">
+              <Voices voices={story.voices} />
+              <span className="min-w-0">
+                <time dateTime={story.published_at} suppressHydrationWarning>
+                  {timeAgoLong(story.published_at)}
+                </time>
+                {story.topic ? ` · ${story.topic}` : ""} · {count(story.posts_count)} {story.posts_count === 1 ? "post" : "posts"}
+              </span>
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 const cardClass = "overflow-hidden rounded-2xl border border-line";
 const cardTitleClass = "px-4 pb-1 pt-3 text-[1.25rem] font-extrabold tracking-[-0.01em]";
+
+/** Today's News. Left out entirely until there is a story with posts about it. */
+export async function NewsCard() {
+  const { data } = await api<{ data: Story[] }>("/news?limit=3");
+
+  if (data.length === 0) {
+    return null;
+  }
+
+  return (
+    <section aria-labelledby="news-title" className={cardClass}>
+      <h2 id="news-title" className={cardTitleClass}>
+        Today&rsquo;s News
+      </h2>
+      <StoryList stories={data} />
+      <Link href="/news" className={`block px-4 py-3.5 transition-colors hover:bg-ink/[0.03] ${linkClass}`}>
+        Show more
+      </Link>
+    </section>
+  );
+}
 
 export async function TrendsCard() {
   const { data } = await api<{ data: Trend[] }>("/trends");

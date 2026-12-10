@@ -7,9 +7,12 @@ use App\Http\Resources\PostResource;
 use App\Models\Post;
 use App\Social\Engagement;
 use App\Social\PostPublisher;
+use App\Tenancy\CurrentNetwork;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class PostController extends Controller
@@ -144,6 +147,89 @@ class PostController extends Controller
         $this->engagement->undoRepost($request->user(), $post);
 
         return response()->json(['reposted' => false, 'reposts_count' => $this->fresh($post)->displayReposts()]);
+    }
+
+    /** Saves a post to the member's private list. */
+    public function bookmark(Request $request, int $id): JsonResponse
+    {
+        $post = $this->target($id);
+
+        DB::table('bookmarks')->insertOrIgnore([
+            'user_id' => $request->user()->id,
+            'post_id' => $post->id,
+            'created_at' => now(),
+        ]);
+
+        return response()->json(['bookmarked' => true]);
+    }
+
+    public function removeBookmark(Request $request, int $id): JsonResponse
+    {
+        $post = $this->target($id);
+        DB::table('bookmarks')->where('user_id', $request->user()->id)->where('post_id', $post->id)->delete();
+
+        return response()->json(['bookmarked' => false]);
+    }
+
+    /** The member's saved posts, most recently saved first. */
+    public function bookmarks(Request $request): AnonymousResourceCollection
+    {
+        $viewer = $request->user();
+        $before = (int) $request->query('cursor', 0);
+
+        $saved = DB::table('bookmarks')
+            ->join('posts', 'posts.id', '=', 'bookmarks.post_id')
+            ->whereNull('posts.deleted_at')
+            ->where('bookmarks.user_id', $viewer->id)
+            ->when($before > 0, fn ($q) => $q->where('bookmarks.id', '<', $before))
+            ->orderByDesc('bookmarks.id')
+            ->limit(21)
+            ->get(['bookmarks.id', 'bookmarks.post_id']);
+
+        $page = $saved->take(20);
+        $posts = Post::query()->forDisplay($viewer)->whereIn('posts.id', $page->pluck('post_id'))->get()->keyBy('id');
+
+        return PostResource::collection($page->map(fn ($row) => $posts->get($row->post_id))->filter()->values())
+            ->additional(['meta' => ['next_cursor' => $saved->count() > 20 ? (string) $page->last()->id : null]]);
+    }
+
+    /**
+     * Posts the member has just had on screen. Each counts once per member
+     * in any half hour, so scrolling back and forth does not inflate it.
+     */
+    public function views(Request $request, CurrentNetwork $current): JsonResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:60'],
+            'ids.*' => ['integer', 'min:1'],
+        ]);
+
+        $viewer = $request->user();
+        $networkId = $current->id();
+
+        // The platform owner looking in is not a member reading.
+        if ($networkId === null || $viewer->is_hidden) {
+            return response()->json(['counted' => 0]);
+        }
+
+        // A repost row shows the original, so the original is what was seen.
+        $seen = Post::query()->whereIn('id', array_unique($data['ids']))->get(['id', 'repost_of_id', 'user_id'])
+            ->reject(fn (Post $post) => $post->repost_of_id === null && $post->user_id === $viewer->id)
+            ->map(fn (Post $post) => $post->repost_of_id ?? $post->id)
+            ->unique()
+            ->filter(fn (int $id) => Cache::add("seen:{$viewer->id}:{$id}", 1, now()->addMinutes(30)))
+            ->values();
+
+        if ($seen->isNotEmpty()) {
+            DB::statement(
+                'insert into post_view_counts (post_id, network_id, views_count) values '
+                .$seen->map(fn () => '(?, ?, 1)')->implode(', ')
+                .' on conflict (post_id, network_id) do update set views_count = post_view_counts.views_count + 1',
+                $seen->flatMap(fn (int $id) => [$id, $networkId])->all()
+            );
+        }
+
+        return response()->json(['counted' => $seen->count()]);
     }
 
     /** Reload a post with this network's own counts added. */

@@ -36,6 +36,7 @@ export type ReplyPolicy = "everyone" | "following" | "mentioned";
  * The numbers here come from the provider, never from AI-written text.
  */
 export type PostEvent = {
+  id: number;
   kind: "market_move" | "news";
   title: string;
   symbol: string | null;
@@ -79,8 +80,11 @@ export type Post = {
   likes_count: number;
   replies_count: number;
   reposts_count: number;
+  /** Times members of this network have had the post on screen. */
+  views_count: number;
   viewer_liked: boolean;
   viewer_reposted: boolean;
+  viewer_bookmarked: boolean;
   repost_of?: Post;
   event?: PostEvent | null;
   media?: PostMediaItem[];
@@ -137,6 +141,18 @@ export type ReportedPost = {
 };
 
 export type NetworkStaff = { staff: { id: number; name: string; username: string; email: string; role: "network_admin" | "operator"; suspended: boolean; pending: boolean }[] };
+
+/** A headline from the news feed and how much this network is saying about it. */
+export type Story = {
+  id: number;
+  title: string;
+  source: string;
+  url: string | null;
+  topic: string | null;
+  published_at: string;
+  posts_count: number;
+  voices: Pick<User, "id" | "name" | "username" | "is_ai" | "avatar_url">[];
+};
 
 export type Trend = {
   tag: string;

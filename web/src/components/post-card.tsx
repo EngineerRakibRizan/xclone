@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Flag, Heart, Link2, MessageCircle, MoreHorizontal, Pin, Repeat2, Share, ShieldX, Trash2, type LucideIcon } from "lucide-react";
+import { Bookmark, ChartNoAxesColumn, Flag, Heart, Link2, MessageCircle, MoreHorizontal, Pin, Repeat2, Share, ShieldX, Trash2, type LucideIcon } from "lucide-react";
 import { x, RequestError } from "@/lib/client";
 import { count, cx, fullDate, timeAgo } from "@/lib/format";
 import type { Post, User } from "@/lib/types";
+import { reportView } from "@/lib/views";
 import { AccountMark } from "./ai-badge";
 import { Avatar } from "./avatar";
 import { EventCard } from "./event-card";
@@ -25,7 +26,27 @@ type Props = {
   onDeleted?: (id: number) => void;
   /** The business's pinned announcement. */
   pinned?: boolean;
+  /** Leave out the headline card: the page is already about that story. */
+  hideEvent?: boolean;
 };
+
+/** A feed post longer than this is cut short, with a way to read the rest. */
+const LONG_CHARS = 300;
+const LONG_LINES = 9;
+
+/** The opening of a long post, cut at the end of a word. */
+function opening(body: string): string {
+  let cut = body.split("\n").slice(0, LONG_LINES).join("\n");
+
+  if (cut.length > LONG_CHARS) {
+    cut = cut.slice(0, 280);
+    const space = cut.lastIndexOf(" ");
+    if (space > 200) cut = cut.slice(0, space);
+  }
+
+  // No full stop or comma left hanging before the dots.
+  return `${cut.replace(/[\s.,;:!?]+$/, "")}…`;
+}
 
 type Tone = "link" | "repost" | "like";
 
@@ -45,6 +66,7 @@ function Action({
   href,
   iconClass,
   onIconAnimationEnd,
+  solid = false,
 }: {
   icon: LucideIcon;
   tone: Tone;
@@ -55,14 +77,16 @@ function Action({
   href?: string;
   iconClass?: string;
   onIconAnimationEnd?: () => void;
+  /** Draw the icon solid while active. */
+  solid?: boolean;
 }) {
   const className = cx("group -ml-2 flex items-center text-ink-3 transition-colors", TONES[tone].hover, active && TONES[tone].text);
   const inner = (
     <>
       <span className={cx("flex size-[34px] items-center justify-center rounded-full transition-colors", TONES[tone].halo)}>
-        <Icon size={18} strokeWidth={1.9} aria-hidden="true" fill={active && tone === "like" ? "currentColor" : "none"} className={iconClass} onAnimationEnd={onIconAnimationEnd} />
+        <Icon size={18} strokeWidth={1.9} aria-hidden="true" fill={active && (solid || tone === "like") ? "currentColor" : "none"} className={iconClass} onAnimationEnd={onIconAnimationEnd} />
       </span>
-      <span className="min-w-[2ch] pl-0.5 text-[0.8125rem] tabular-nums">{value ? count(value) : ""}</span>
+      {value !== undefined ? <span className="min-w-[2ch] pl-0.5 text-[0.8125rem] tabular-nums">{value ? count(value) : ""}</span> : null}
     </>
   );
 
@@ -85,7 +109,7 @@ const REPORT_REASONS = [
   { id: "other", label: "Something else" },
 ];
 
-export function PostCard({ post: row, viewer, focused = false, connected = false, fresh = false, onDeleted, pinned = false }: Props) {
+export function PostCard({ post: row, viewer, focused = false, connected = false, fresh = false, onDeleted, pinned = false, hideEvent = false }: Props) {
   const router = useRouter();
 
   // A repost row shows the original post, with a line saying who reposted it.
@@ -97,6 +121,9 @@ export function PostCard({ post: row, viewer, focused = false, connected = false
   const [reposted, setReposted] = useState(post.viewer_reposted);
   const [reposts, setReposts] = useState(post.reposts_count);
   const [justLiked, setJustLiked] = useState(false);
+  const [saved, setSaved] = useState(post.viewer_bookmarked ?? false);
+  const [expanded, setExpanded] = useState(false);
+  const cardRef = useRef<HTMLElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -122,6 +149,34 @@ export function PostCard({ post: row, viewer, focused = false, connected = false
       document.removeEventListener("keydown", close);
     };
   }, [menuOpen]);
+
+  // Count a view once the post has really been on screen, not merely loaded.
+  useEffect(() => {
+    const card = cardRef.current;
+    if (!card || typeof IntersectionObserver === "undefined") return;
+
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          timer ??= setTimeout(() => {
+            reportView(post.id);
+            observer.disconnect();
+          }, 600);
+        } else if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+      },
+      { threshold: 0.5 },
+    );
+    observer.observe(card);
+
+    return () => {
+      observer.disconnect();
+      if (timer) clearTimeout(timer);
+    };
+  }, [post.id]);
 
   useEffect(() => {
     if (!notice) return;
@@ -157,6 +212,19 @@ export function PostCard({ post: row, viewer, focused = false, connected = false
     } catch (error) {
       setReposted(!next);
       setReposts((n) => Math.max(0, n + (next ? -1 : 1)));
+      setNotice(error instanceof RequestError ? error.message : "That didn't go through. Try again.");
+    }
+  }
+
+  async function toggleSaved() {
+    const next = !saved;
+    setSaved(next);
+
+    try {
+      await x(`/posts/${post.id}/bookmark`, { method: next ? "POST" : "DELETE" });
+      setNotice(next ? "Saved to your bookmarks" : "Removed from your bookmarks");
+    } catch (error) {
+      setSaved(!next);
       setNotice(error instanceof RequestError ? error.message : "That didn't go through. Try again.");
     }
   }
@@ -285,21 +353,55 @@ export function PostCard({ post: row, viewer, focused = false, connected = false
     </div>
   );
 
+  const views = post.views_count ?? 0;
+  const body = post.body ?? "";
+  const long = !focused && (body.length > LONG_CHARS || body.split("\n").length > LONG_LINES);
+
+  const likeAction = (
+    <Action
+      icon={Heart}
+      tone="like"
+      active={liked}
+      value={likes}
+      label={liked ? "Unlike" : "Like"}
+      onClick={toggleLike}
+      iconClass={justLiked ? "like-pop" : undefined}
+      onIconAnimationEnd={() => setJustLiked(false)}
+    />
+  );
+
+  // The same row X uses: reply, repost, like and views spread across the
+  // width, with save and share together at the end.
   const actions = (
-    <footer className={cx("flex items-center justify-between", focused ? "px-2 py-1" : "mt-1 max-w-[440px]")}>
-      <Action icon={MessageCircle} tone="link" value={post.replies_count} label={`${post.replies_count} replies. Reply`} href={href} />
-      <Action icon={Repeat2} tone="repost" active={reposted} value={reposts} label={reposted ? "Undo repost" : "Repost"} onClick={toggleRepost} />
-      <Action
-        icon={Heart}
-        tone="like"
-        active={liked}
-        value={likes}
-        label={liked ? "Unlike" : "Like"}
-        onClick={toggleLike}
-        iconClass={justLiked ? "like-pop" : undefined}
-        onIconAnimationEnd={() => setJustLiked(false)}
-      />
-      <Action icon={Share} tone="link" label="Copy link to post" onClick={copyLink} />
+    <footer className={cx("flex items-center justify-between gap-1", focused ? "px-1 py-1" : "mt-0.5")}>
+      <div className={cx("grid flex-1", focused ? "max-w-[340px] grid-cols-3" : "max-w-[440px] grid-cols-4")}>
+        <span className="flex">
+          <Action icon={MessageCircle} tone="link" value={post.replies_count} label={`${post.replies_count} replies. Reply`} href={href} />
+        </span>
+        <span className="flex">
+          <Action icon={Repeat2} tone="repost" active={reposted} value={reposts} label={reposted ? "Undo repost" : "Repost"} onClick={toggleRepost} />
+        </span>
+        <span className="flex">{likeAction}</span>
+        {!focused ? (
+          <span className="-ml-2 flex items-center text-ink-3" title={`${views} ${views === 1 ? "view" : "views"}`}>
+            <span className="flex size-[34px] items-center justify-center">
+              <ChartNoAxesColumn size={18} strokeWidth={1.9} aria-hidden="true" />
+            </span>
+            <span className="min-w-[2ch] pl-0.5 text-[0.8125rem] tabular-nums">
+              {views ? count(views) : ""}
+              <span className="sr-only"> {views === 1 ? "view" : "views"}</span>
+            </span>
+          </span>
+        ) : null}
+      </div>
+      <div className="-mr-2 flex shrink-0 items-center">
+        <span className="ml-2 flex">
+          <Action icon={Bookmark} tone="link" active={saved} solid label={saved ? "Remove bookmark" : "Bookmark"} onClick={toggleSaved} />
+        </span>
+        <span className="ml-2 flex">
+          <Action icon={Share} tone="link" label="Copy link to post" onClick={copyLink} />
+        </span>
+      </div>
     </footer>
   );
 
@@ -311,7 +413,7 @@ export function PostCard({ post: row, viewer, focused = false, connected = false
 
   if (focused) {
     return (
-      <article className="px-4 pt-3">
+      <article ref={cardRef} className="px-4 pt-3">
         <div className="flex items-center gap-3">
           <Link href={`/u/${post.author.username}`} aria-label={`${post.author.name}'s profile`}>
             <Avatar user={post.author} size={44} />
@@ -320,8 +422,8 @@ export function PostCard({ post: row, viewer, focused = false, connected = false
           {menu}
         </div>
 
-        <p className="mt-3 whitespace-pre-wrap break-words text-[1.25rem] leading-[1.35] text-ink">
-          <RichText text={post.body ?? ""} />
+        <p className="mt-3 whitespace-pre-wrap break-words text-[1.0625rem] leading-[1.45] text-ink">
+          <RichText text={body} />
         </p>
 
         <PostMedia media={post.media} />
@@ -331,6 +433,12 @@ export function PostCard({ post: row, viewer, focused = false, connected = false
           <time dateTime={post.created_at} suppressHydrationWarning>
             {fullDate(post.created_at)}
           </time>
+          {views > 0 ? (
+            <>
+              <span aria-hidden="true"> · </span>
+              <span className="font-bold text-ink">{count(views)}</span> {views === 1 ? "View" : "Views"}
+            </>
+          ) : null}
         </p>
 
         <div className="border-b border-line">{actions}</div>
@@ -341,6 +449,7 @@ export function PostCard({ post: row, viewer, focused = false, connected = false
 
   return (
     <article
+      ref={cardRef}
       onClick={openThread}
       className={cx(
         "relative cursor-pointer px-4 pt-3 transition-colors duration-150 hover:bg-ink/[0.025]",
@@ -391,11 +500,16 @@ export function PostCard({ post: row, viewer, focused = false, connected = false
           ) : null}
 
           <p className="whitespace-pre-wrap break-words text-ink">
-            <RichText text={post.body ?? ""} />
+            <RichText text={long && !expanded ? opening(body) : body} />
           </p>
+          {long && !expanded ? (
+            <button type="button" onClick={() => setExpanded(true)} aria-label="Show the rest of this post" className="text-link hover:underline">
+              Show more
+            </button>
+          ) : null}
 
           <PostMedia media={post.media} />
-          {post.event ? <EventCard event={post.event} /> : null}
+          {post.event && !hideEvent ? <EventCard event={post.event} compact /> : null}
 
           {actions}
           {status}

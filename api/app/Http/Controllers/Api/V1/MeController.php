@@ -5,8 +5,12 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\MeResource;
 use App\Models\Interest;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 
 class MeController extends Controller
 {
@@ -36,6 +40,31 @@ class MeController extends Controller
         $user->save();
 
         return new MeResource($user);
+    }
+
+    /**
+     * Changes the password of the signed-in account. Other devices are signed
+     * out; this one stays in.
+     */
+    public function password(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'current_password' => ['required', 'string'],
+            'password' => ['required', 'string', Password::min(8), 'max:200', 'different:current_password'],
+        ], [
+            'password.different' => 'Choose a password that is different from the current one.',
+        ]);
+
+        $user = $request->user();
+
+        if (! Hash::check($data['current_password'], $user->getAuthPassword())) {
+            throw ValidationException::withMessages(['current_password' => 'That is not your current password.']);
+        }
+
+        $user->forceFill(['password' => $data['password']])->save();
+        $user->tokens()->where('id', '!=', $user->currentAccessToken()?->id ?? 0)->delete();
+
+        return response()->json(['message' => 'Password changed.']);
     }
 
     public function interests(Request $request): MeResource

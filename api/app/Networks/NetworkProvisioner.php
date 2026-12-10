@@ -34,7 +34,7 @@ class NetworkProvisioner
 
     /**
      * @param  array{slug?: ?string, accent_color?: ?string, headline?: ?string, intro?: ?string,
-     *               logo?: ?string, landing_template?: ?string, admin_name?: ?string, admin_email?: ?string}  $options
+     *               logo?: ?string, landing_template?: ?string, admin_name?: ?string, admin_email?: ?string, admin_password?: ?string}  $options
      * @return array{network: Network, admin: ?User, admin_password: ?string}
      */
     public function create(string $name, array $options = []): array
@@ -83,7 +83,7 @@ class NetworkProvisioner
             }
 
             [$admin, $password] = $adminEmail
-                ? $this->addAdministrator($network, $adminEmail, $options['admin_name'] ?? null)
+                ? $this->addAdministrator($network, $adminEmail, $options['admin_name'] ?? null, 'network_admin', $options['admin_password'] ?? null)
                 : [null, null];
 
             OfficialAccount::for($network);
@@ -173,7 +173,7 @@ class NetworkProvisioner
      *
      * @return array{0: User, 1: string} the account and its one-time password
      */
-    public function addAdministrator(Network $network, string $email, ?string $name = null, string $role = 'network_admin'): array
+    public function addAdministrator(Network $network, string $email, ?string $name = null, string $role = 'network_admin', ?string $password = null): array
     {
         $email = mb_strtolower(trim($email));
 
@@ -185,7 +185,11 @@ class NetworkProvisioner
             throw new InvalidArgumentException('That email address already has an account in this network.');
         }
 
-        $password = Str::password(16, symbols: false);
+        // With a password from the platform owner the account is ready at once
+        // and no email goes out; without one, the person chooses theirs from
+        // an emailed link.
+        $chosen = $password !== null && $password !== '';
+        $password = $chosen ? $password : Str::password(16, symbols: false);
         $handle = Str::of(Str::before($email, '@'))->lower()->replaceMatches('/[^a-z0-9_]+/', '_')->limit(14, '')->trim('_')->toString();
 
         $admin = new User([
@@ -198,9 +202,14 @@ class NetworkProvisioner
         $admin->network_id = $network->id;
         $admin->role = $role === 'operator' ? 'operator' : 'network_admin';
         $admin->onboarded_at = now();
+        if ($chosen) {
+            $admin->email_verified_at = now();
+        }
         $admin->save();
 
-        app(AccountEmails::class)->inviteAdministrator($admin);
+        if (! $chosen) {
+            app(AccountEmails::class)->inviteAdministrator($admin);
+        }
 
         return [$admin, $password];
     }

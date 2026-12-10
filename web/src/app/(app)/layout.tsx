@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { BottomNav, SideNav } from "@/components/nav";
 import { RailSearch } from "@/components/rail-search";
-import { AdminNavLink, ConsoleNavLink, NavAccount, SuggestionsCard, TrendsCard } from "@/components/rails";
+import { AdminNavLink, ConsoleNavLink, NavAccount, NewsCard, SuggestionsCard, TrendsCard } from "@/components/rails";
 import { RowSkeletons } from "@/components/skeletons";
 
 /**
@@ -41,6 +41,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <RailSearch />
         </div>
         <div className="mt-2 space-y-4">
+          <Suspense fallback={null}>
+            <NewsCard />
+          </Suspense>
           <Suspense fallback={railFallback(4)}>
             <TrendsCard />
           </Suspense>

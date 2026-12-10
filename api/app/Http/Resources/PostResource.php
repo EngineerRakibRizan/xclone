@@ -37,6 +37,9 @@ class PostResource extends JsonResource
             'likes_count' => $this->resource->displayLikes(),
             'replies_count' => $this->resource->displayReplies(),
             'reposts_count' => $this->resource->displayReposts(),
+            // Times this network's members have had it on screen.
+            'views_count' => (int) ($attributes['net_views'] ?? 0),
+            'viewer_bookmarked' => (bool) ($attributes['viewer_bookmarked'] ?? false),
             'viewer_liked' => (bool) ($attributes['viewer_liked'] ?? false),
             'viewer_reposted' => (bool) ($attributes['viewer_reposted'] ?? false),
             'media' => $this->whenLoaded('media', fn () => $this->media->map(fn ($m) => $m->toCard())->values()),

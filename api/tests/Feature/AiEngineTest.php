@@ -160,7 +160,7 @@ class AiEngineTest extends TestCase
         $constants = (new ReflectionClass(TemplateGenerator::class))->getConstants();
 
         $lines = array_merge(
-            $constants['OPENERS'], $constants['MOVE_UP'], $constants['MOVE_DOWN'], $constants['NEWS'], $constants['POLITICS_NEWS'], $constants['REPLIES'],
+            $constants['OPENERS'], $constants['CLOSERS'], $constants['MOVE_UP'], $constants['MOVE_DOWN'], $constants['NEWS'], $constants['POLITICS_NEWS'], $constants['REPLIES'],
             $constants['DISCUSSION'], $constants['NEWS_QUESTIONS'],
             array_merge(...array_map(fn ($move) => array_filter(array_merge(...$move)), array_values($constants['REPLY_MOVES']))),
             ...array_map(fn ($topic) => $topic['lines'], array_values($constants['TOPICS'])),
@@ -168,8 +168,8 @@ class AiEngineTest extends TestCase
         );
 
         foreach ($lines as $line) {
-            $verdict = $gate->check(str_replace(['{name}', '{line}'], ['Gold', 'patience beats speed.'], $line), $persona);
-                $this->assertNull(\App\Ai\Safety\StyleCheck::tell(str_replace(['{name}', '{line}'], ['Gold', 'patience beats speed.'], $line), $persona), "Reads as machine-written: {$line}");
+            $verdict = $gate->check(str_replace(['{name}', '{line}', '{Line}'], ['Gold', 'patience beats speed.', 'Patience beats speed.'], $line), $persona);
+                $this->assertNull(\App\Ai\Safety\StyleCheck::tell(str_replace(['{name}', '{line}', '{Line}'], ['Gold', 'patience beats speed.', 'Patience beats speed.'], $line), $persona), "Reads as machine-written: {$line}");
             $this->assertTrue($verdict->allowed, "Template line blocked ({$verdict->reason}): {$line}");
         }
     }

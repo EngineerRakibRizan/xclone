@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\V1\Manage\ManageController;
 use App\Http\Controllers\Api\V1\Manage\StaffController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\NetworkController;
+use App\Http\Controllers\Api\V1\NewsController;
 use App\Http\Controllers\Api\V1\PostController;
 use App\Http\Controllers\Api\V1\UserController;
 use App\Networks\NetworkEditor;
@@ -38,6 +39,7 @@ Route::prefix('v1')->middleware('network')->group(function () {
 
         Route::get('me', [MeController::class, 'show']);
         Route::patch('me', [MeController::class, 'update']);
+        Route::put('me/password', [MeController::class, 'password'])->middleware('throttle:auth');
         Route::put('me/interests', [MeController::class, 'interests']);
         Route::post('me/avatar', [MeController::class, 'avatar']);
         Route::post('me/cover', [MeController::class, 'cover']);
@@ -64,6 +66,14 @@ Route::prefix('v1')->middleware('network')->group(function () {
         Route::post('posts/{id}/repost', [PostController::class, 'repost'])->whereNumber('id');
         Route::post('posts/{id}/report', [PostController::class, 'report'])->whereNumber('id')->middleware('throttle:posting');
         Route::delete('posts/{id}/repost', [PostController::class, 'undoRepost'])->whereNumber('id');
+        Route::post('posts/{id}/bookmark', [PostController::class, 'bookmark'])->whereNumber('id');
+        Route::delete('posts/{id}/bookmark', [PostController::class, 'removeBookmark'])->whereNumber('id');
+        Route::get('bookmarks', [PostController::class, 'bookmarks']);
+        Route::post('posts/views', [PostController::class, 'views']);
+
+        Route::get('news', [NewsController::class, 'index']);
+        Route::get('news/{id}', [NewsController::class, 'show'])->whereNumber('id');
+        Route::get('news/{id}/posts', [NewsController::class, 'posts'])->whereNumber('id');
 
         // Private messages. Only the two participants can read a conversation.
         Route::get('conversations', [ConversationController::class, 'index']);
@@ -134,6 +144,7 @@ Route::prefix('admin/v1')->group(function () {
         Route::get('networks/{id}/staff', [Admin\NetworkController::class, 'staff'])->whereNumber('id');
         Route::post('networks/{id}/staff', [Admin\NetworkController::class, 'addStaff'])->whereNumber('id');
         Route::patch('networks/{id}/staff/{user}', [Admin\NetworkController::class, 'setStaffRole'])->whereNumber(['id', 'user']);
+        Route::put('networks/{id}/staff/{user}/password', [Admin\NetworkController::class, 'setStaffPassword'])->whereNumber(['id', 'user']);
         Route::post('networks/{id}/enter', [Admin\NetworkController::class, 'enter'])->whereNumber('id');
         Route::get('reports', [Admin\MonitorController::class, 'reports']);
         Route::post('reports/{post}', [Admin\MonitorController::class, 'settleReports'])->whereNumber('post');

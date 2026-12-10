@@ -37,7 +37,7 @@ class SystemCheck extends Command
                 'The app is connected as a superuser (or BYPASSRLS) role. Row-level security is ignored for such roles. Connect as an ordinary role that owns the tables.',
             );
 
-            $unprotected = collect(['users', 'posts', 'likes', 'follows', 'networks', 'personal_access_tokens', 'email_tokens', 'platform_admins', 'post_network_stats', 'user_network_stats'])
+            $unprotected = collect(['users', 'posts', 'likes', 'follows', 'networks', 'personal_access_tokens', 'email_tokens', 'platform_admins', 'post_network_stats', 'user_network_stats', 'post_view_counts', 'bookmarks'])
                 ->reject(fn (string $table) => (bool) (DB::selectOne('select relrowsecurity and relforcerowsecurity as on from pg_class where relname = ?', [$table])?->on ?? false));
             $this->check('Row-level security is on for every protected table', $unprotected->isEmpty(), 'Missing on: '.$unprotected->implode(', ').'. Run the migrations.');
         } catch (Throwable $e) {

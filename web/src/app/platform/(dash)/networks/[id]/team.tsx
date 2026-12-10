@@ -1,12 +1,64 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Dices, Eye, EyeOff, KeyRound } from "lucide-react";
 import { request, RequestError } from "@/lib/client";
 import type { NetworkStaff } from "@/lib/types";
 import { Input, Notice, Panel, Pill, Select } from "@/components/admin/kit";
 import { Button } from "@/components/ui";
 
 type Role = "network_admin" | "operator" | "user";
+
+/** A password that is easy to read out or paste: no look-alike characters. */
+function suggestPassword(): string {
+  const letters = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const picks = new Uint32Array(14);
+  crypto.getRandomValues(picks);
+  return Array.from(picks, (n) => letters[n % letters.length]).join("");
+}
+
+/** A password box the owner can see into, with a button that fills in a strong one. */
+function PasswordBox({ value, onChange, label, hint, required = false }: { value: string; onChange: (next: string) => void; label: string; hint?: string; required?: boolean }) {
+  const [shown, setShown] = useState(false);
+  const id = `pw-${label.toLowerCase().replace(/[^a-z]+/g, "-")}`;
+
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1.5 block text-[0.875rem] font-semibold text-ink">
+        {label}
+      </label>
+      <div className="flex h-11 items-center rounded-xl border border-ink/15 bg-bg focus-within:border-link">
+        <input
+          id={id}
+          type={shown ? "text" : "password"}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          required={required}
+          minLength={8}
+          maxLength={200}
+          autoComplete="new-password"
+          className="h-full w-full min-w-0 rounded-xl bg-transparent pl-3.5 text-ink placeholder:text-ink-3 focus:outline-none"
+        />
+        <button type="button" onClick={() => setShown((now) => !now)} aria-label={shown ? "Hide password" : "Show password"} aria-pressed={shown} className="flex size-9 shrink-0 items-center justify-center rounded-lg text-ink-3 hover:bg-ink/[0.06] hover:text-ink">
+          {shown ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            onChange(suggestPassword());
+            setShown(true);
+          }}
+          aria-label="Suggest a strong password"
+          title="Suggest a strong password"
+          className="mr-1 flex size-9 shrink-0 items-center justify-center rounded-lg text-ink-3 hover:bg-ink/[0.06] hover:text-ink"
+        >
+          <Dices size={18} aria-hidden="true" />
+        </button>
+      </div>
+      {hint ? <p className="mt-1.5 text-[0.875rem] text-ink-3">{hint}</p> : null}
+    </div>
+  );
+}
 
 const ROLES: { value: Role; label: string }[] = [
   { value: "network_admin", label: "Administrator" },
@@ -24,6 +76,10 @@ export function Team({ networkId }: { networkId: number }) {
   const [team, setTeam] = useState<NetworkStaff["staff"] | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
+  // Whose password is being set, and what has been typed for it.
+  const [editing, setEditing] = useState<number | null>(null);
+  const [password, setPassword] = useState("");
+  const [invitePassword, setInvitePassword] = useState("");
 
   useEffect(() => {
     request<{ data: NetworkStaff }>(base)
@@ -81,31 +137,77 @@ export function Team({ networkId }: { networkId: number }) {
                   </option>
                 ))}
               </select>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setPassword("");
+                  setEditing(editing === person.id ? null : person.id);
+                }}
+                aria-expanded={editing === person.id}
+                className="flex h-9 items-center gap-1.5 rounded-full border border-ink/15 px-3 text-[0.9375rem] font-semibold text-ink hover:bg-ink/[0.05]"
+              >
+                <KeyRound size={15} aria-hidden="true" /> Set password
+              </button>
+              {editing === person.id ? (
+                <form
+                  className="grid w-full gap-3 rounded-xl bg-surface p-3"
+                  onSubmit={async (event) => {
+                    event.preventDefault();
+                    const saved = await run(`${person.name} now signs in with the new password. Their other sessions were signed out.`, () =>
+                      request(`${base}/${person.id}/password`, { method: "PUT", body: { password } }),
+                    );
+                    if (saved) {
+                      setEditing(null);
+                      setPassword("");
+                    }
+                  }}
+                >
+                  <PasswordBox label={`New password for ${person.name}`} value={password} onChange={setPassword} required hint="At least 8 characters. It is not emailed: pass it on yourself." />
+                  <span className="flex gap-2">
+                    <Button type="submit" className="!h-11" disabled={busy || password.length < 8}>
+                      Save
+                    </Button>
+                    <Button variant="ghost" className="!h-11" onClick={() => setEditing(null)} disabled={busy}>
+                      Cancel
+                    </Button>
+                  </span>
+                </form>
+              ) : null}
             </li>
           ))}
         </ul>
       )}
 
+      <h3 className="mb-3 border-t border-line pt-4 font-bold text-ink">Add someone</h3>
       <form
-        className="grid gap-3 sm:grid-cols-2 sm:items-end"
+        className="grid grid-cols-2 gap-3"
         onSubmit={async (event) => {
           event.preventDefault();
           const form = event.currentTarget;
           const data = new FormData(form);
-          const sent = await run("Invitation sent. They choose a password from the email.", () =>
-            request(base, { method: "POST", body: { email: data.get("email"), name: data.get("name") || undefined, role: data.get("role") } }),
+          const sent = await run(invitePassword ? "Added. They can sign in now with the password you set." : "Invitation sent. They choose a password from the email.", () =>
+            request(base, { method: "POST", body: { email: data.get("email"), name: data.get("name") || undefined, role: data.get("role"), password: invitePassword || undefined } }),
           );
-          if (sent) form.reset();
+          if (sent) {
+            form.reset();
+            setInvitePassword("");
+          }
         }}
       >
-        <Input label="Invite by email" name="email" type="email" required placeholder="name@business.com" />
+        <Input label="Email" name="email" type="email" required placeholder="name@business.com" />
         <Input label="Name" name="name" maxLength={50} placeholder="Optional" />
-        <Select label="As" name="role" defaultValue="network_admin">
-          <option value="network_admin">Administrator</option>
-          <option value="operator">Operator</option>
-        </Select>
-        <Button type="submit" variant="outline" className="!h-11 sm:justify-self-start" disabled={busy}>
-          Send invitation
+        <div className="col-span-2">
+          <Select label="As" name="role" defaultValue="network_admin">
+            <option value="network_admin">Administrator</option>
+            <option value="operator">Operator</option>
+          </Select>
+        </div>
+        <div className="col-span-2">
+          <PasswordBox label="Password" value={invitePassword} onChange={setInvitePassword} hint="Optional. Set one and they can sign in straight away. Leave it empty and they are emailed a link to choose their own." />
+        </div>
+        <Button type="submit" variant="outline" className="col-span-2 !h-11 justify-self-start" disabled={busy || (invitePassword !== "" && invitePassword.length < 8)}>
+          {invitePassword ? "Add to the team" : "Send invitation"}
         </Button>
       </form>
 

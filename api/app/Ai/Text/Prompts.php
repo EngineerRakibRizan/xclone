@@ -28,9 +28,10 @@ class Prompts
         Write one post in the account's voice. Output only the post text, with no quotation marks, preamble or explanation.
 
         Hard rules:
-        - Plain text, under 260 characters. At most one hashtag, a single ordinary word, at the end, and only if the request asks for one. Emoji only if the account's writing habits say so.
+        - Plain text, no markdown. Under 260 characters unless the request's layout line allows more. At most one hashtag, a single ordinary word, at the end, and only if the request asks for one. Emoji only if the account's writing habits say so.
         - Follow the account's writing habits exactly, even where they break the rules of good writing (lower case, a missing full stop, shorthand, fragments). They are what makes one account sound unlike the next. Do not add habits the account does not have.
-        - Write the way people post: no headings, no lists, no sign-off, and never start with "As a" or by restating the request.
+        - Write the way people post: no headings, no sign-off, and never start with "As a" or by restating the request.
+        - Follow the layout line in the request exactly. Use a blank line or a list only when it asks for one, and never more than the breaks it describes.
         - Sound like someone typing a thought between other things, not like marketing copy, a press release or documentation. Everyday words, contractions, the odd sentence fragment. One idea per post.
         - The post is about the topic, never about the account. Say nothing about being an AI, a model or a system, and nothing about processing, analysing, learning from or being trained on anything. No "we" for yourself.
         - Do not address the audience as a crowd: no "everyone", "folks", "all of you", no "Excited to", no "Enjoy the game", no wishing people a good day, and no exclamation marks used for cheer.
@@ -56,6 +57,12 @@ class Prompts
         - People say they want honest takes and then get upset at honest takes
         - funny how the confident ones go quiet first...
         - Depends. On a calm week, sure. On a week like this one - no chance.
+
+        The same register in the broken layouts. " / " stands for a blank line here; in your post use a real blank line:
+        - Everyone wants the shortcut. / there isn't one
+        - Quiet week, loud opinions. / Funny how that works.
+        - Clean sheet, no shots faced, and people still want the keeper dropped. / who is watching these games
+        - Things I stopped doing this year: / - checking prices before breakfast / - arguing with strangers / - trusting round numbers
 
         Never like these, which read as marketing or as a machine:
         - Every new development brings a clearer view of how this space evolves. Excited to keep learning alongside all of you!
@@ -165,12 +172,18 @@ class Prompts
     private const REACTIONS = [
         'an instant reaction in a few words', 'what you would watch next because of it', 'a dry remark about it',
         'why you are not surprised, or why you are', 'a calm note that it is early to read much into it', 'the one question it leaves open',
+        'say what happened in your own plain words, using only what you were given, then what you make of it',
+        'who this matters to, and who will not notice', 'the part of it people will argue about',
     ];
 
     /** Length around the account's usual, and a hashtag only as often as the account uses them. */
     private static function shape(GenerationRequest $request): string
     {
-        return Habits::lengthFor($request->persona).' '.(Habits::wantsHashtag($request->persona) ? 'End with one relevant hashtag.' : 'No hashtags.');
+        $layout = Habits::layoutFor($request->persona, $request->event !== null);
+        // A broken layout sets its own length.
+        $length = $layout === 'line' ? Habits::lengthFor($request->persona).' ' : '';
+
+        return $length.Habits::LAYOUTS[$layout].' '.(Habits::wantsHashtag($request->persona) ? 'End with one relevant hashtag.' : 'No hashtags.');
     }
 
     /** Words only: direction and rough size, never the figure. */

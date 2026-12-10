@@ -40,6 +40,7 @@ class Event extends Model
     public function toCard(): array
     {
         return [
+            'id' => $this->id,
             'kind' => $this->kind,
             'title' => $this->title,
             'symbol' => $this->symbol,

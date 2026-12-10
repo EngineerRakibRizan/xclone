@@ -27,6 +27,8 @@ type Props = {
    * pill. The endpoint must accept `after_id`.
    */
   live?: boolean;
+  /** Leave the headline card off each post: the page is about that story already. */
+  hideEvent?: boolean;
   ref?: Ref<PostListHandle>;
 };
 
@@ -39,7 +41,7 @@ function fetchPage(endpoint: string, cursor: string | null): Promise<Page<Post>>
 
 const messageFor = (error: unknown) => (error instanceof RequestError ? error.message : "Couldn't load posts.");
 
-export function PostList({ endpoint, initial = null, viewer, empty, live = false, ref }: Props) {
+export function PostList({ endpoint, initial = null, viewer, empty, live = false, hideEvent = false, ref }: Props) {
   const [posts, setPosts] = useState<Post[]>(initial?.data ?? []);
   const [cursor, setCursor] = useState<string | null>(initial?.meta.next_cursor ?? null);
   const [loaded, setLoaded] = useState(initial !== null);
@@ -202,7 +204,7 @@ export function PostList({ endpoint, initial = null, viewer, empty, live = false
       ) : null}
 
       {visible.map((post) => (
-        <PostCard key={post.id} post={post} viewer={viewer} fresh={fresh.has(post.id)} onDeleted={remove} />
+        <PostCard key={post.id} post={post} viewer={viewer} fresh={fresh.has(post.id)} onDeleted={remove} hideEvent={hideEvent} />
       ))}
 
       {loaded && visible.length === 0 && !error ? empty : null}
