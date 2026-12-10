@@ -43,6 +43,12 @@ class AppServiceProvider extends ServiceProvider
             default => throw new InvalidArgumentException('Unknown market data driver.'),
         });
 
+        $this->app->bind(\App\Ai\Avatars\AvatarGenerator::class, fn ($app) => new \App\Ai\Avatars\GeminiAvatars(
+            $app->make(Settings::class)->get('ai.gemini.key'),
+            (string) $app->make(Settings::class)->get('ai.avatars.model'),
+            config('ai.avatars.size') ?: null,
+        ));
+
         $this->app->bind(\App\Ai\Media\MediaProvider::class, fn ($app) => match ($app->make(Settings::class)->get('ai.media.driver')) {
             'pixabay' => new \App\Ai\Media\PixabayMedia($app->make(Settings::class)->get('ai.media.pixabay_key')),
             default => new \App\Ai\Media\NullMedia,
