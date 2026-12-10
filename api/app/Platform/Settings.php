@@ -31,6 +31,7 @@ class Settings
         'ai.media.pixabay_key' => 'ai.media.pixabay.key',
         'ai.media.image_chance' => 'ai.media.image_chance',
         'ai.media.video_chance' => 'ai.media.video_chance',
+        'ai.avatars.source' => 'ai.avatars.source',
         'ai.avatars.model' => 'ai.avatars.model',
         'ai.avatars.price' => 'ai.avatars.price',
         'ai.provider' => 'ai.text.driver',

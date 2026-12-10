@@ -18,6 +18,12 @@ class AvatarStore
     /** @return string the stored path on the public disk */
     public function save(User $profile, string $bytes): string
     {
+        return $this->put($bytes, 'avatars/auto');
+    }
+
+    /** Shrinks a picture to a small square JPEG and keeps it under the given folder. */
+    public function put(string $bytes, string $folder): string
+    {
         $source = @imagecreatefromstring($bytes);
 
         if ($source === false) {
@@ -37,7 +43,7 @@ class AvatarStore
         imagejpeg($square, null, 82);
         $jpeg = (string) ob_get_clean();
 
-        $path = 'avatars/auto/'.Str::lower(Str::random(2)).'/'.Str::uuid()->toString().'.jpg';
+        $path = $folder.'/'.Str::lower(Str::random(2)).'/'.Str::uuid()->toString().'.jpg';
         Storage::disk('public')->put($path, $jpeg, 'public');
 
         return $path;

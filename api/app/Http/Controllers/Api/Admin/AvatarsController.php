@@ -3,16 +3,20 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Ai\Avatars\AvatarGenerator;
+use App\Ai\Avatars\AvatarLibrary;
 use App\Ai\Avatars\AvatarUnavailable;
 use App\Http\Controllers\Controller;
 use App\Jobs\GenerateAvatars;
 use App\Models\AvatarBatch;
+use App\Models\AvatarPhoto;
 use App\Models\User;
 use App\Platform\Settings;
 use App\Tenancy\NetworkScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 /**
  * Profile pictures for automated profiles: how many have one, making more
@@ -22,7 +26,14 @@ class AvatarsController extends Controller
 {
     private const MAX_AT_ONCE = 5000;
 
-    public function __construct(private Settings $settings, private AvatarGenerator $generator) {}
+    public const SOURCES = ['generate', 'library'];
+
+    public function __construct(private Settings $settings, private AvatarGenerator $generator, private AvatarLibrary $library) {}
+
+    private function source(): string
+    {
+        return in_array($source = $this->settings->get('ai.avatars.source'), self::SOURCES, true) ? $source : 'generate';
+    }
 
     public function index(): JsonResponse
     {
@@ -30,6 +41,9 @@ class AvatarsController extends Controller
         $running = AvatarBatch::query()->whereIn('status', ['queued', 'running'])->latest('id')->first();
 
         return response()->json(['data' => [
+            // generate: made by Gemini. library: taken from the owner's uploaded pictures.
+            'source' => $this->source(),
+            'library' => $this->library->counts(),
             'ready' => $this->generator->ready(),
             'model' => (string) $this->settings->get('ai.avatars.model'),
             'price' => (float) $this->settings->get('ai.avatars.price'),
@@ -50,10 +64,15 @@ class AvatarsController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $data = $request->validate(['count' => ['required', 'integer', 'min:1', 'max:'.self::MAX_AT_ONCE]]);
+        $fromLibrary = $this->source() === 'library';
+        $data = $request->validate(['count' => [$fromLibrary ? 'nullable' : 'required', 'integer', 'min:1', 'max:'.self::MAX_AT_ONCE]]);
 
-        if (! $this->generator->ready()) {
+        if (! $fromLibrary && ! $this->generator->ready()) {
             return response()->json(['message' => 'Save a Gemini key in Settings first.'], 422);
+        }
+
+        if ($fromLibrary && AvatarPhoto::query()->whereNull('user_id')->doesntExist()) {
+            return response()->json(['message' => 'Upload some pictures first. Every picture in the library is already in use.'], 422);
         }
 
         if (AvatarBatch::query()->whereIn('status', ['queued', 'running'])->exists()) {
@@ -64,8 +83,12 @@ class AvatarsController extends Controller
         DB::table('users')->where('is_ai', true)->whereNull('avatar_path')->where('ai_profile->avatar', 'failed')
             ->update(['ai_profile' => DB::raw("(ai_profile::jsonb - 'avatar')::json")]);
 
-        $batch = AvatarBatch::create(['requested' => min($data['count'], max(1, GenerateAvatars::waiting()->count()))]);
-        GenerateAvatars::dispatch($batch->id);
+        // Uploaded pictures cost nothing, so every waiting profile is gone through.
+        $waiting = max(1, GenerateAvatars::waiting()->count());
+        $batch = AvatarBatch::create(['requested' => $fromLibrary ? $waiting : min($data['count'], $waiting)]);
+        // Handing out uploaded pictures is quick, so a modest number is done
+        // at once; generating, or a very large pool, goes to the background.
+        $fromLibrary && $waiting <= 2000 ? GenerateAvatars::dispatchSync($batch->id) : GenerateAvatars::dispatch($batch->id);
 
         return response()->json(['data' => $this->batchData($batch->fresh())], 201);
     }
@@ -73,14 +96,16 @@ class AvatarsController extends Controller
     public function settings(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'model' => ['required', 'string', 'max:80', 'regex:/^[a-z0-9.\-]+$/i'],
-            'price' => ['required', 'numeric', 'min:0', 'max:5'],
+            'source' => ['sometimes', Rule::in(self::SOURCES)],
+            'model' => ['sometimes', 'string', 'max:80', 'regex:/^[a-z0-9.\-]+$/i'],
+            'price' => ['sometimes', 'numeric', 'min:0', 'max:5'],
         ]);
 
-        $this->settings->set('ai.avatars.model', $data['model']);
-        $this->settings->set('ai.avatars.price', (string) $data['price']);
+        foreach ($data as $key => $value) {
+            $this->settings->set('ai.avatars.'.$key, (string) $value);
+        }
 
-        return response()->json(['data' => ['model' => $data['model'], 'price' => (float) $data['price']]]);
+        return response()->json(['data' => ['source' => $this->source(), 'model' => (string) $this->settings->get('ai.avatars.model'), 'price' => (float) $this->settings->get('ai.avatars.price')]]);
     }
 
     /** Makes one picture and shows it, without saving it anywhere. One picture is charged by Google. */
@@ -98,6 +123,68 @@ class AvatarsController extends Controller
         $type = @getimagesizefromstring($bytes)['mime'] ?? 'image/jpeg';
 
         return response()->json(['data' => ['image' => 'data:'.$type.';base64,'.base64_encode($bytes)]]);
+    }
+
+    /**
+     * Adds pictures to the library. The dashboard sends them a few at a time,
+     * already shrunk in the browser, so thousands can be uploaded in one go.
+     */
+    public function upload(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'kind' => ['required', Rule::in(AvatarPhoto::KINDS)],
+            'files' => ['required', 'array', 'min:1', 'max:20'],
+            'files.*' => ['image', 'mimes:jpeg,png,webp', 'max:8192'],
+        ], ['files.*.image' => 'Only pictures can be uploaded (JPEG, PNG or WebP).']);
+
+        $added = 0;
+        foreach ($request->file('files') as $file) {
+            $this->library->add($file->get(), $data['kind']);
+            $added++;
+        }
+
+        return response()->json(['data' => ['added' => $added, 'library' => $this->library->counts()]], 201);
+    }
+
+    /** Removes pictures nobody is using from the library, for one set or all. */
+    public function removeUnused(Request $request): JsonResponse
+    {
+        $data = $request->validate(['kind' => ['nullable', Rule::in(AvatarPhoto::KINDS)]]);
+        $unused = AvatarPhoto::query()->whereNull('user_id')->when($data['kind'] ?? null, fn ($q, $kind) => $q->where('kind', $kind));
+
+        Storage::disk('public')->delete($unused->pluck('path')->all());
+        $removed = $unused->delete();
+
+        return response()->json(['data' => ['removed' => $removed, 'library' => $this->library->counts()]]);
+    }
+
+    /**
+     * Takes the picture off every automated profile, so they can be done
+     * again from the other source. Uploaded pictures go back into the
+     * library; generated ones are deleted.
+     */
+    public function clear(Request $request): JsonResponse
+    {
+        $request->validate(['confirm' => ['required', 'in:remove']], ['confirm.in' => 'Type "remove" to confirm.']);
+
+        if (AvatarBatch::query()->whereIn('status', ['queued', 'running'])->exists()) {
+            return response()->json(['message' => 'Stop the run in progress first.'], 422);
+        }
+
+        $cleared = DB::transaction(function () {
+            $generated = DB::table('users')->where('is_ai', true)->where('avatar_path', 'like', 'avatars/auto/%')->pluck('avatar_path')->all();
+            AvatarPhoto::query()->whereNotNull('user_id')->update(['user_id' => null]);
+
+            $cleared = DB::table('users')->where('is_ai', true)
+                ->where(fn ($q) => $q->where('avatar_path', 'like', 'avatars/auto/%')->orWhere('avatar_path', 'like', 'avatars/library/%')->orWhereNotNull('ai_profile->avatar'))
+                ->update(['avatar_path' => null, 'ai_profile' => DB::raw("(ai_profile::jsonb - 'avatar')::json")]);
+
+            Storage::disk('public')->delete($generated);
+
+            return $cleared;
+        });
+
+        return response()->json(['data' => ['cleared' => $cleared]]);
     }
 
     public function stop(): JsonResponse

@@ -20,6 +20,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               { href: "/", label: "Overview", icon: "dashboard" },
               { href: "/networks", label: "Networks", icon: "networks" },
               { href: "/profiles", label: "Profiles", icon: "profiles" },
+              { href: "/photos", label: "Profile photos", icon: "photos" },
               { href: "/users", label: "Users", icon: "members" },
               { href: "/ai-activity", label: "AI activity", icon: "activity" },
               { href: "/messages", label: "Messages", icon: "messages" },

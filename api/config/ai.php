@@ -113,6 +113,8 @@ return [
 
     // Profile pictures for automated profiles, made with the Gemini key.
     'avatars' => [
+        // generate: made by Gemini. library: taken at random from the owner's uploaded pictures.
+        'source' => env('AI_AVATAR_SOURCE', 'generate'),
         'model' => env('AI_AVATAR_MODEL', 'gemini-3.1-flash-image'),
         // What one picture costs, for the estimate shown before a run.
         'price' => (float) env('AI_AVATAR_PRICE', 0.067),

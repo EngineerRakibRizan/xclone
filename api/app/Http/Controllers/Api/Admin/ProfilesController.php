@@ -105,6 +105,21 @@ class ProfilesController extends Controller
         return response()->json(['data' => $this->batchData($batch->fresh())], 201);
     }
 
+    /** Deletes everything the shared profiles posted, or the shared profiles themselves. */
+    public function wipe(Request $request, \App\Networks\NetworkWiper $wiper): JsonResponse
+    {
+        $data = $request->validate([
+            'what' => ['required', Rule::in(\App\Networks\NetworkWiper::SHARED)],
+            'confirm' => ['required', 'in:delete'],
+        ], ['confirm.in' => 'Type "delete" to confirm.']);
+
+        if (PersonaBatch::query()->whereIn('status', ['queued', 'running'])->exists()) {
+            return response()->json(['message' => 'Profiles are being created right now. Wait for that to finish first.'], 422);
+        }
+
+        return response()->json(['data' => ['deleted' => $wiper->shared($data['what'])]]);
+    }
+
     public function batch(int $id): JsonResponse
     {
         return response()->json(['data' => $this->batchData(PersonaBatch::query()->whereNull('network_id')->findOrFail($id))]);
