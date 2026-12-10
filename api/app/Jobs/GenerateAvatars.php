@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Ai\Avatars\AvatarGenerator;
+use App\Ai\Avatars\AvatarLibrary;
 use App\Ai\Avatars\AvatarPlan;
 use App\Ai\Avatars\AvatarStore;
 use App\Ai\Avatars\AvatarUnavailable;
@@ -63,6 +64,13 @@ class GenerateAvatars implements ShouldQueue
         }
 
         $batch->update(['status' => 'running']);
+
+        if ($settings->get('ai.avatars.source') === 'library') {
+            $this->fromLibrary($batch, app(AvatarLibrary::class));
+
+            return;
+        }
+
         $price = (float) $settings->get('ai.avatars.price');
         $started = time();
         $failuresInARow = 0;
@@ -117,6 +125,41 @@ class GenerateAvatars implements ShouldQueue
             }
 
             $batch->refresh();
+        }
+
+        $batch->update(['status' => 'done']);
+    }
+
+    /**
+     * Hands out the owner's uploaded pictures. Nothing is paid for, so every
+     * waiting profile is gone through once, in order; those the library has
+     * nothing left for stay waiting until more pictures are uploaded.
+     */
+    private function fromLibrary(AvatarBatch $batch, AvatarLibrary $library): void
+    {
+        $after = 0;
+
+        while (true) {
+            if ($batch->fresh()->status === 'stopped') {
+                return;
+            }
+
+            $profiles = self::waiting()->where('id', '>', $after)->orderBy('id')->limit(200)->get();
+
+            if ($profiles->isEmpty()) {
+                break;
+            }
+
+            foreach ($profiles as $profile) {
+                $after = $profile->id;
+                $given = $library->assign($profile);
+
+                if ($given === null) {
+                    $batch->increment('failed');
+                } elseif ($given !== AvatarPlan::NONE) {
+                    $batch->increment('made');
+                }
+            }
         }
 
         $batch->update(['status' => 'done']);

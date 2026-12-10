@@ -1,9 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { adminApi } from "@/lib/admin-api";
-import type { ProfilePhotos, ProfilePool } from "@/lib/types";
+import type { ProfilePool } from "@/lib/types";
 import { PageHead } from "@/components/admin/kit";
-import { Photos } from "./photos";
 import { Profiles } from "./profiles";
 
 export const metadata: Metadata = { title: "Profiles" };
@@ -23,14 +22,6 @@ export default function ProfilesPage() {
 }
 
 async function Loaded() {
-  const [{ data }, { data: photos }] = await Promise.all([
-    adminApi<{ data: ProfilePool }>("/profiles"),
-    adminApi<{ data: ProfilePhotos }>("/avatars"),
-  ]);
-  return (
-    <>
-      <Profiles initial={data} />
-      <Photos initial={photos} />
-    </>
-  );
+  const { data } = await adminApi<{ data: ProfilePool }>("/profiles");
+  return <Profiles initial={data} />;
 }

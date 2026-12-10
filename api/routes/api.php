@@ -113,6 +113,7 @@ Route::prefix('admin/v1')->group(function () {
         Route::get('networks/{id}', [Admin\NetworkController::class, 'show'])->whereNumber('id');
         Route::patch('networks/{id}', [Admin\NetworkController::class, 'update'])->whereNumber('id');
         Route::post('networks/{id}/suspend', [Admin\NetworkController::class, 'suspend'])->whereNumber('id');
+        Route::post('networks/{id}/wipe', [Admin\NetworkController::class, 'wipe'])->whereNumber('id');
         Route::post('networks/{id}/reactivate', [Admin\NetworkController::class, 'reactivate'])->whereNumber('id');
         Route::get('networks/{id}/ai-accounts', [Admin\NetworkController::class, 'aiAccounts'])->whereNumber('id');
         Route::post('networks/{id}/ai-accounts', [Admin\NetworkController::class, 'createAiAccounts'])->whereNumber('id');
@@ -124,12 +125,16 @@ Route::prefix('admin/v1')->group(function () {
 
         Route::get('profiles', [Admin\ProfilesController::class, 'index']);
         Route::post('profiles', [Admin\ProfilesController::class, 'store']);
+        Route::post('profiles/wipe', [Admin\ProfilesController::class, 'wipe']);
         Route::get('profiles/batches/{id}', [Admin\ProfilesController::class, 'batch'])->whereNumber('id');
         Route::get('avatars', [Admin\AvatarsController::class, 'index']);
         Route::post('avatars', [Admin\AvatarsController::class, 'store']);
         Route::put('avatars/settings', [Admin\AvatarsController::class, 'settings']);
         Route::post('avatars/test', [Admin\AvatarsController::class, 'test']);
         Route::post('avatars/stop', [Admin\AvatarsController::class, 'stop']);
+        Route::post('avatars/library', [Admin\AvatarsController::class, 'upload']);
+        Route::delete('avatars/library', [Admin\AvatarsController::class, 'removeUnused']);
+        Route::post('avatars/clear', [Admin\AvatarsController::class, 'clear']);
         Route::get('users', [Admin\MonitorController::class, 'users']);
         Route::patch('users/{id}', [Admin\MonitorController::class, 'updateUser'])->whereNumber('id');
         Route::get('ai-activity', [Admin\MonitorController::class, 'aiActivity']);

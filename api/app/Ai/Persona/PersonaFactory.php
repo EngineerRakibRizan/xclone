@@ -229,6 +229,12 @@ class PersonaFactory
             }
         });
 
+        // With a photo library switched on, new profiles get their picture straight away.
+        if (app(\App\Platform\Settings::class)->get('ai.avatars.source') === 'library') {
+            $library = app(\App\Ai\Avatars\AvatarLibrary::class);
+            $created->each(fn (User $profile) => $library->assign($profile));
+        }
+
         return $created;
     }
 

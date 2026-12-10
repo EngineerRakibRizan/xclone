@@ -6,6 +6,7 @@ import { request, RequestError } from "@/lib/client";
 import { count, cx } from "@/lib/format";
 import type { PersonaBatch, ProfilePool } from "@/lib/types";
 import { Avatar } from "@/components/avatar";
+import { ConfirmDelete } from "@/components/admin/confirm-delete";
 import { Input, Notice, Panel, Pill, Stat, TextArea } from "@/components/admin/kit";
 import { Button } from "@/components/ui";
 
@@ -57,6 +58,19 @@ export function Profiles({ initial }: { initial: ProfilePool }) {
     }, 2000);
     return () => window.clearInterval(timer);
   }, [running, router]);
+
+  async function wipe(what: "posts" | "profiles", typed: string) {
+    setMessage(null);
+    try {
+      const { data: result } = await request<{ data: { deleted: { posts: number; profiles: number } } }>("/api/padmin/profiles/wipe", { method: "POST", body: { what, confirm: typed } });
+      const fresh = await request<{ data: ProfilePool }>("/api/padmin/profiles");
+      setData(fresh.data);
+      setMessage({ tone: "good", text: what === "posts" ? `Deleted ${count(result.deleted.posts)} posts.` : `Deleted ${count(result.deleted.profiles)} profiles and everything they posted.` });
+      router.refresh();
+    } catch (caught) {
+      setMessage({ tone: "bad", text: failureText(caught, "That didn't work. Nothing was deleted.") });
+    }
+  }
 
   async function create(event: React.FormEvent) {
     event.preventDefault();
@@ -289,6 +303,26 @@ export function Profiles({ initial }: { initial: ProfilePool }) {
           )}
         </Panel>
       </div>
+      <Panel title="Delete shared data" description="The shared profiles appear in every network. These cannot be undone.">
+        <div className="divide-y divide-line">
+          <ConfirmDelete
+            title="Delete all posts by shared profiles"
+            detail="Every post, reply and repost the shared profiles have written, in every network. The profiles stay and start posting again."
+            word="delete"
+            action="Delete all posts"
+            disabled={running !== null}
+            onConfirm={(typed) => wipe("posts", typed)}
+          />
+          <ConfirmDelete
+            title="Delete all shared profiles"
+            detail="Every shared automated profile with its posts, likes and follows. Networks' own profiles and members are not affected."
+            word="delete"
+            action="Delete all profiles"
+            disabled={running !== null}
+            onConfirm={(typed) => wipe("profiles", typed)}
+          />
+        </div>
+      </Panel>
     </div>
   );
 }

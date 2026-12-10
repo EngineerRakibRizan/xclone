@@ -8,6 +8,7 @@ import type { AdminNetwork, NetworkAiAccounts } from "@/lib/types";
 import { money, Stat } from "@/components/admin/kit";
 import { NetworkEditor } from "@/components/admin/network-editor";
 import { AiAccounts } from "./ai-accounts";
+import { DeleteData } from "./delete-data";
 import { NetworkControls } from "./network-controls";
 
 export const metadata: Metadata = { title: "Network" };
@@ -54,6 +55,8 @@ async function Detail({ params }: { params: PageProps<"/platform/networks/[id]">
         previewUrl={network.url}
         initial={{ ...network, banner_url: network.content.banner_url, gallery_urls: network.content.gallery_urls }}
       />
+
+      <DeleteData networkId={network.id} slug={network.slug} />
     </div>
   );
 }

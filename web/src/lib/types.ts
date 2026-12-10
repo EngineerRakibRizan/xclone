@@ -324,7 +324,12 @@ export type AiActivity = {
 export type PhotoRun = { id: number; requested: number; made: number; failed: number; status: "queued" | "running" | "done" | "failed" | "stopped"; cost_usd: number; error: string | null; started_at: string };
 
 /** Generated profile pictures for automated profiles. */
+export type PhotoSet = "f" | "m" | "other";
+
 export type ProfilePhotos = {
+  /** generate: made by Gemini. library: taken from the owner's uploaded pictures. */
+  source: "generate" | "library";
+  library: Record<PhotoSet, { total: number; unused: number }>;
   ready: boolean;
   model: string;
   price: number;

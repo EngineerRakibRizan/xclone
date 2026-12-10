@@ -236,6 +236,22 @@ class NetworkController extends Controller
         return response()->json(['data' => ['total' => $personas->query($network)->count()]]);
     }
 
+    /**
+     * Deletes all posts, all automated profiles, all members, or all three,
+     * from one network. The network's address has to be typed to confirm.
+     */
+    public function wipe(Request $request, \App\Networks\NetworkWiper $wiper, int $id): JsonResponse
+    {
+        $network = Network::query()->findOrFail($id);
+
+        $data = $request->validate([
+            'what' => ['required', \Illuminate\Validation\Rule::in(\App\Networks\NetworkWiper::NETWORK)],
+            'confirm' => ['required', 'string', 'in:'.$network->slug],
+        ], ['confirm.in' => "Type the network's address ({$network->slug}) to confirm."]);
+
+        return response()->json(['data' => ['deleted' => $wiper->network($network, $data['what'])]]);
+    }
+
     /** @return array<string, mixed> */
     private function aiAccount(User $account): array
     {
