@@ -259,7 +259,7 @@ class BusinessManagementTest extends TestCase
         $this->as($this->member)->postJson("/api/v1/conversations/{$chat}/messages", ['body' => 'Hello?']);
 
         $activity = $this->as($this->operator)->getJson('/api/v1/manage/activity')->assertOk();
-        $activity->assertJsonPath('data.counts', ['posts' => 2, 'replies' => 1, 'members' => 1, 'messages' => 1, 'reports' => 1]);
+        $activity->assertJsonPath('data.counts', ['posts' => 2, 'replies' => 1, 'members' => 1, 'messages' => 1, 'reports' => 1, 'questions' => 0]);
         $this->as($this->operator)->getJson('/api/v1/manage/badges')->assertJsonPath('data', ['activity' => 4, 'messages' => 1, 'reports' => 1]);
 
         $items = collect($activity->json('data.items'));

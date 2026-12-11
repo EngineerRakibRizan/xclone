@@ -7,6 +7,7 @@ use App\Models\Conversation;
 use App\Models\Post;
 use App\Models\Report;
 use App\Models\User;
+use App\Networks\AboutTheBusiness;
 use App\Networks\OfficialAccount;
 use App\Social\PostPublisher;
 use App\Tenancy\CurrentNetwork;
@@ -47,7 +48,28 @@ class StaffController extends Controller
             ->select('posts.*');
     }
 
-    /** @return array{posts: int, replies: int, members: int, messages: int, reports: int} */
+    /**
+     * Members' posts that are about the business itself (they name it, or ask
+     * about trust, withdrawals or refunds) and that nobody on the team has
+     * answered yet. Automated profiles stay out of these, so until the team
+     * replies the member has heard from no one.
+     */
+    private function waitingForTheTeam()
+    {
+        $names = AboutTheBusiness::names($this->current->id());
+        $pattern = AboutTheBusiness::forPostgres(AboutTheBusiness::trustWords().($names !== null ? '|'.$names : ''));
+
+        return $this->memberPosts()
+            ->where('authors.role', 'user')
+            ->where('posts.created_at', '>', now()->subDays(14))
+            ->whereRaw("coalesce(posts.body, '') ~* ?", [$pattern])
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('posts as answers')
+                ->join('users as answerers', 'answerers.id', '=', 'answers.user_id')
+                ->whereColumn('answers.reply_to_id', 'posts.id')->whereNull('answers.deleted_at')
+                ->where(fn ($who) => $who->where('answerers.is_official', true)->orWhereIn('answerers.role', ['network_admin', 'operator'])));
+    }
+
+    /** @return array{posts: int, replies: int, members: int, messages: int, reports: int, questions: int} */
     private function counts(User $staff): array
     {
         $id = $this->current->id();
@@ -61,6 +83,7 @@ class StaffController extends Controller
             // Waiting for an answer from the team, whoever they wrote to.
             'messages' => Conversation::query()->where('network_id', $id)->whereNotNull('persona_id')->whereNotNull('waiting_since')->count(),
             'reports' => (int) DB::table('reports')->where('network_id', $id)->where('status', Report::OPEN)->distinct()->count('post_id'),
+            'questions' => $this->waitingForTheTeam()->count(),
         ];
     }
 
@@ -70,7 +93,7 @@ class StaffController extends Controller
         $counts = $this->counts($request->user());
 
         return response()->json(['data' => [
-            'activity' => $counts['posts'] + $counts['replies'] + $counts['members'],
+            'activity' => $counts['posts'] + $counts['replies'] + $counts['members'] + $counts['questions'],
             'messages' => $counts['messages'],
             'reports' => $counts['reports'],
         ]]);
@@ -85,10 +108,13 @@ class StaffController extends Controller
         $person = fn (?User $user) => $user ? ['name' => $user->name, 'username' => $user->username, 'avatar_url' => $user->avatarUrl()] : null;
 
         $items = collect();
+        $waiting = $this->waitingForTheTeam()->with(['user', 'replyTo.user'])->orderByDesc('posts.id')->limit(20)->get();
 
-        foreach ($this->memberPosts()->with(['user', 'replyTo.user'])->orderByDesc('posts.id')->limit(40)->get() as $post) {
+        foreach ($waiting->concat($this->memberPosts()->with(['user', 'replyTo.user'])->orderByDesc('posts.id')->limit(40)->get())->unique('id') as $post) {
             $items->push([
                 'type' => $post->reply_to_id ? 'reply' : 'post',
+                // About the business, and not yet answered by anyone on the team.
+                'for_team' => $waiting->contains('id', $post->id),
                 'key' => 'post-'.$post->id,
                 'at' => $post->created_at,
                 'who' => $person($post->user),
@@ -132,10 +158,12 @@ class StaffController extends Controller
         return response()->json(['data' => [
             'counts' => $this->counts($staff),
             'seen_at' => $since->toIso8601String(),
-            'items' => $items->sortByDesc('at')->take(60)->values()->map(fn (array $item) => [
+            // What is waiting for the team comes first, then everything by time.
+            'items' => $items->sortByDesc(fn (array $item) => [($item['for_team'] ?? false) ? 1 : 0, $item['at']?->getTimestamp() ?? 0])->take(60)->values()->map(fn (array $item) => [
                 ...$item,
-                // Messages and reports stay "new" until dealt with; the rest until looked at.
-                'is_new' => in_array($item['type'], ['message', 'report'], true) || $item['at'] > $since,
+                'for_team' => $item['for_team'] ?? false,
+                // Messages, reports and questions for the team stay "new" until dealt with; the rest until looked at.
+                'is_new' => in_array($item['type'], ['message', 'report'], true) || ($item['for_team'] ?? false) || $item['at'] > $since,
                 'at' => $item['at']?->toIso8601String(),
             ]),
         ]]);

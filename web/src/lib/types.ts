@@ -122,6 +122,8 @@ export type StaffActivityItem = {
   key: string;
   at: string;
   is_new: boolean;
+  /** A member's post about the business itself that nobody on the team has answered yet. */
+  for_team: boolean;
   who: { name: string; username: string; avatar_url: string | null } | null;
   text: string | null;
   to: string | null;
@@ -130,7 +132,7 @@ export type StaffActivityItem = {
   reason?: string;
 };
 
-export type StaffActivity = { counts: { posts: number; replies: number; members: number; messages: number; reports: number }; seen_at: string; items: StaffActivityItem[] };
+export type StaffActivity = { counts: { posts: number; replies: number; members: number; messages: number; reports: number; questions: number }; seen_at: string; items: StaffActivityItem[] };
 
 export type ReportedPost = {
   post: { id: number; body: string; created_at: string; removed: boolean; shared: boolean; author: (StaffAccount & { is_member: boolean }) | null } | null;

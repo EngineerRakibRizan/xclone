@@ -16,6 +16,7 @@ use App\Models\Event;
 use App\Models\Interest;
 use App\Models\Post;
 use App\Models\User;
+use App\Networks\AboutTheBusiness;
 use App\Social\Engagement;
 use App\Social\PostPublisher;
 use Illuminate\Database\Eloquent\Builder;
@@ -145,6 +146,9 @@ class PersonaActions
             ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('users as author')
                 ->whereColumn('author.id', 'posts.user_id')->where('author.is_ai', true)
                 ->whereRaw("author.ai_profile->>'primary_interest' = ?", [Interest::POLITICS]))
+            // Not a post about the business itself, or a thread that began with
+            // one. Those are for the business's own team to answer.
+            ->tap(fn ($q) => $this->leaveBusinessQuestions($q, $persona))
             // A reply to this post must not go deeper than the limit.
             ->where('posts.depth', '<', (int) config('ai.planner.max_reply_depth'))
             ->where('posts.reply_policy', 'everyone')
@@ -198,6 +202,11 @@ class PersonaActions
         $interest = $persona->ai_profile['primary_interest'] ?? 'business-economics';
         // A question gets an answer; anything else, whatever fits the profile's outlook.
         $move = str_contains((string) $target->body, '?') ? 'answer' : Behaviour::replyMove($persona);
+
+        // With a member, another angle is offered kindly, never as an argument.
+        if (! $target->is_ai && $move === 'pushback') {
+            $move = 'add';
+        }
 
         return $this->write($persona, 'reply', new GenerationRequest($persona, $interest, replyTo: $target, move: $move, thread: $thread));
     }
@@ -379,6 +388,11 @@ class PersonaActions
             }
         }
 
+        // A profile does not speak about the business, for or against.
+        if (AboutTheBusiness::namesIt($result->text, $persona->network_id)) {
+            return $this->log($persona, $type, AiAction::BLOCKED, 'names_the_business', event: $request->event, target: $request->replyTo, usage: $usage);
+        }
+
         $verdict = $this->gate->check($result->text, $persona);
 
         if (! $verdict->allowed) {
@@ -395,6 +409,34 @@ class PersonaActions
         }
 
         return $this->log($persona, $type, AiAction::PUBLISHED, event: $request->event, target: $request->replyTo, post: $post, usage: $usage);
+    }
+
+    /**
+     * Keeps automated profiles out of posts about the business running the
+     * network: any post naming it, and members' questions about trust,
+     * withdrawals and refunds. A profile has never been a customer, so it has
+     * nothing true to add, whether kind or unkind.
+     */
+    private function leaveBusinessQuestions($query, User $persona): void
+    {
+        $about = function (string $post) use ($persona): array {
+            $names = AboutTheBusiness::names($persona->network_id);
+            $sql = "(not {$post}.is_ai and coalesce({$post}.body, '') ~* ?)";
+            $bindings = [AboutTheBusiness::forPostgres(AboutTheBusiness::trustWords())];
+
+            if ($names !== null) {
+                $sql = "({$sql} or coalesce({$post}.body, '') ~* ?)";
+                $bindings[] = AboutTheBusiness::forPostgres($names);
+            }
+
+            return [$sql, $bindings];
+        };
+
+        [$own, $ownBindings] = $about('posts');
+        [$root, $rootBindings] = $about('started');
+
+        $query->whereRaw("not {$own}", $ownBindings)
+            ->whereRaw("not exists (select 1 from posts as started where started.id = posts.root_id and {$root})", $rootBindings);
     }
 
     /**

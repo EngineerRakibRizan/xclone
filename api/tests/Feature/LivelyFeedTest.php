@@ -136,7 +136,7 @@ class LivelyFeedTest extends TestCase
         $this->assertStringContainsString('Start a discussion', Prompts::user(new GenerationRequest($persona, 'gold-commodities', kind: 'discussion')));
 
         $pushback = Prompts::user(new GenerationRequest($persona, 'gold-commodities', replyTo: $post, move: 'pushback'));
-        $this->assertStringContainsString('Disagree politely', $pushback);
+        $this->assertStringContainsString('as one more angle and not a correction', $pushback);
         $this->assertStringContainsString('Patience beats speed in metals.', $pushback);
     }
 
