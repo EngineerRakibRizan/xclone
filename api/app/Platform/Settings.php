@@ -45,6 +45,9 @@ class Settings
         'ai.gemini.model' => 'ai.text.gemini.model',
         // JSON: model id => {input, output, cache_read} in USD per million tokens.
         'ai.pricing' => null,
+        // How automated profiles sound in every network. See App\Ai\Text\WritingNotes.
+        'ai.writing.voice' => null,
+        'ai.writing.avoid' => null,
         'mail.resend_key' => 'services.resend.key',
         'mail.from_address' => 'mail.from.address',
         'mail.from_name' => 'mail.from.name',

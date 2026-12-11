@@ -176,6 +176,11 @@ Route::prefix('admin/v1')->group(function () {
         Route::get('ai-activity', [Admin\MonitorController::class, 'aiActivity']);
         Route::get('messages', [Admin\MonitorController::class, 'messages']);
 
+        Route::get('writing', [Admin\WritingController::class, 'show']);
+        Route::put('writing', [Admin\WritingController::class, 'update']);
+        Route::post('writing/preview', [Admin\WritingController::class, 'preview'])->middleware('throttle:10,1');
+        Route::get('networks/{id}/writing', [Admin\WritingController::class, 'showNetwork'])->whereNumber('id');
+        Route::put('networks/{id}/writing', [Admin\WritingController::class, 'updateNetwork'])->whereNumber('id');
         Route::get('settings', [Admin\SettingsController::class, 'show']);
         Route::post('settings/test-feed', [Admin\SettingsController::class, 'testFeed']);
         Route::put('settings', [Admin\SettingsController::class, 'update']);

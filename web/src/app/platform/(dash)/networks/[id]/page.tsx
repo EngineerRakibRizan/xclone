@@ -4,9 +4,10 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { adminApi } from "@/lib/admin-api";
 import { count } from "@/lib/format";
-import type { AdminNetwork, AdminNetworkSummary, NetworkAiAccounts } from "@/lib/types";
+import type { AdminNetwork, AdminNetworkSummary, NetworkAiAccounts, WritingSettings } from "@/lib/types";
 import { money, Stat } from "@/components/admin/kit";
 import { NetworkEditor } from "@/components/admin/network-editor";
+import { WritingNotesEditor } from "@/components/admin/writing-notes";
 import { AiAccounts } from "./ai-accounts";
 import { DeleteData } from "./delete-data";
 import { Transfer } from "./transfer";
@@ -29,10 +30,11 @@ export default function NetworkPage({ params }: PageProps<"/platform/networks/[i
 
 async function Detail({ params }: { params: PageProps<"/platform/networks/[id]">["params"] }) {
   const { id } = await params;
-  const [{ data: network }, aiAccounts, { data: all }] = await Promise.all([
+  const [{ data: network }, aiAccounts, { data: all }, { data: writing }] = await Promise.all([
     adminApi<{ data: AdminNetwork }>(`/networks/${encodeURIComponent(id)}`),
     adminApi<NetworkAiAccounts>(`/networks/${encodeURIComponent(id)}/ai-accounts`),
     adminApi<{ data: AdminNetworkSummary[] }>("/networks"),
+    adminApi<{ data: WritingSettings }>(`/networks/${encodeURIComponent(id)}/writing`),
   ]);
 
   return (
@@ -51,6 +53,8 @@ async function Detail({ params }: { params: PageProps<"/platform/networks/[id]">
       </div>
 
       <AiAccounts networkId={network.id} networkName={network.name} initial={aiAccounts} />
+
+      <WritingNotesEditor initial={writing} networkId={network.id} networkName={network.name} />
 
       <NetworkEditor
         scope={{ mode: "platform", id: network.id }}

@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Activity, Bell, ExternalLink, Flag, Images, NotebookPen, Headset, Home, LayoutDashboard, LogOut, MessagesSquare, Network, PanelsTopLeft, ShieldCheck, SlidersHorizontal, Sparkles, UsersRound, type LucideIcon } from "lucide-react";
+import { Activity, Bell, ExternalLink, Flag, Images, NotebookPen, Headset, Home, LayoutDashboard, LogOut, MessagesSquare, Network, PanelsTopLeft, ShieldCheck, PenLine, SlidersHorizontal, Sparkles, UsersRound, type LucideIcon } from "lucide-react";
 import { hardNavigate } from "@/lib/browser";
 import { request } from "@/lib/client";
 import { cx } from "@/lib/format";
 
 /** Icons are chosen by name, so a server component can describe the menu. */
-const ICONS = { dashboard: LayoutDashboard, networks: Network, settings: SlidersHorizontal, landing: PanelsTopLeft, members: UsersRound, feed: Home, external: ExternalLink, activity: Activity, messages: MessagesSquare, console: Headset, admin: ShieldCheck, profiles: Sparkles, photos: Images, bell: Bell, posts: NotebookPen, reports: Flag } satisfies Record<string, LucideIcon>;
+const ICONS = { dashboard: LayoutDashboard, networks: Network, settings: SlidersHorizontal, landing: PanelsTopLeft, members: UsersRound, feed: Home, external: ExternalLink, activity: Activity, messages: MessagesSquare, console: Headset, admin: ShieldCheck, profiles: Sparkles, photos: Images, bell: Bell, posts: NotebookPen, reports: Flag, writing: PenLine } satisfies Record<string, LucideIcon>;
 
 export type NavItem = { href: string; label: string; icon: keyof typeof ICONS; newTab?: boolean; /** Which number from `badgesFrom` to show beside it. */ badge?: string };
 

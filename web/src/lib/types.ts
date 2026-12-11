@@ -481,3 +481,21 @@ export type Member = {
   posts_count: number;
   joined_at: string;
 };
+
+/** Notes on how automated profiles should write. */
+export type WritingNotes = { voice: string; avoid: string };
+
+export type WritingSettings = {
+  notes: WritingNotes;
+  /** For one network: the notes that apply in every network as well. */
+  everywhere?: WritingNotes;
+  /** What holds whatever the notes say. */
+  rules: string[];
+};
+
+export type WritingPreview = {
+  instructions: string;
+  /** "built-in" when no AI writer is connected: it does not read notes. */
+  writer: "ai" | "built-in";
+  samples: { label: string; text: string; kept: boolean; reason: string | null }[];
+};

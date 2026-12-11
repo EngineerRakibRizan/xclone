@@ -6,6 +6,7 @@ use App\Ai\Cost\CostGovernor;
 use App\Ai\Media\MediaLibrary;
 use App\Ai\Persona\Behaviour;
 use App\Ai\Safety\SafetyGate;
+use App\Ai\Safety\MoneyClaims;
 use App\Ai\Safety\StyleCheck;
 use App\Ai\Text\GenerationFailed;
 use App\Ai\Text\GenerationRequest;
@@ -391,6 +392,11 @@ class PersonaActions
         // A profile does not speak about the business, for or against.
         if (AboutTheBusiness::namesIt($result->text, $persona->network_id)) {
             return $this->log($persona, $type, AiAction::BLOCKED, 'names_the_business', event: $request->event, target: $request->replyTo, usage: $usage);
+        }
+
+        // Nor about money it never made, or promises nobody can keep.
+        if (MoneyClaims::tell($result->text) !== null) {
+            return $this->log($persona, $type, AiAction::BLOCKED, 'money_claim', event: $request->event, target: $request->replyTo, usage: $usage);
         }
 
         $verdict = $this->gate->check($result->text, $persona);

@@ -30,6 +30,7 @@ const REASON: Record<string, string> = {
   sensitive_context: "The post looked like someone in distress",
   sounds_written: "Read as machine-written, even after a second try",
   names_the_business: "Named the business, which profiles do not comment on",
+  money_claim: "Claimed to have made or withdrawn money, or promised returns",
 };
 
 const when = (iso: string) => new Date(iso).toLocaleString("en", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });

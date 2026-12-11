@@ -31,12 +31,19 @@ final readonly class GenerationRequest
         public ?Post $thread = null,
         /** What was wrong with the previous draft, when this is a second try. */
         public ?string $redo = null,
+        /**
+         * Writing notes to use in place of the saved ones, for trying out a
+         * change on the dashboard before it is saved.
+         *
+         * @var array{platform?: array{voice: string, avoid: string}, network?: array{voice: string, avoid: string}}|null
+         */
+        public ?array $notes = null,
     ) {}
 
     /** The same request again, with a note on what gave the first draft away. */
     public function again(string $why): self
     {
-        return new self($this->persona, $this->interest, $this->event, $this->replyTo, $this->message, $this->trend, $this->kind, $this->move, $this->thread, $why);
+        return new self($this->persona, $this->interest, $this->event, $this->replyTo, $this->message, $this->trend, $this->kind, $this->move, $this->thread, $why, $this->notes);
     }
 
     /** A harmless request used to prove that a provider key and model work. */
