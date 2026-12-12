@@ -10,6 +10,7 @@ use App\Platform\Settings;
 use App\Social\PostPublisher;
 use App\Tenancy\CurrentNetwork;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -188,6 +189,9 @@ class AdminTest extends TestCase
 
     public function test_a_network_dashboard_shows_only_its_own_activity(): void
     {
+        // The member's post below would otherwise get its first profile reply
+        // at once: the test queue runs jobs straight away.
+        Queue::fake();
         $shared = User::factory()->ai()->create();
         app(PostPublisher::class)->publish($shared, 'Shared AI post, seen by every network.');
         $this->as($this->acmeMember)->postJson('/api/v1/posts', ['body' => 'First post from an Acme member.'])->assertCreated();

@@ -4,6 +4,7 @@ namespace App\Ai;
 
 use App\Ai\Cost\CostGovernor;
 use App\Ai\Media\MediaLibrary;
+use App\Ai\MemberReplies;
 use App\Ai\Persona\Behaviour;
 use App\Ai\Safety\SafetyGate;
 use App\Ai\Safety\MoneyClaims;
@@ -131,14 +132,20 @@ class PersonaActions
         return $tags->isEmpty() ? null : $tags->random();
     }
 
-    public function reply(User $persona): AiAction
+    /**
+     * @param  Post|null  $only  answer this post and no other (a member's post that is due its first reply)
+     */
+    public function reply(User $persona, ?Post $only = null): AiAction
     {
         // Politics accounts report headlines. They do not join arguments.
         if (($persona->ai_profile['primary_interest'] ?? null) === Interest::POLITICS) {
             return $this->log($persona, 'reply', AiAction::SKIPPED, 'politics_no_reply');
         }
 
+        [$memberCap, $memberCapBindings] = MemberReplies::capSql();
+
         $target = $this->candidates($persona, hours: 24)
+            ->when($only, fn ($q) => $q->where('posts.id', $only->id))
             // A person's post can be answered for a day; AI posts only while fresh.
             ->where(fn ($q) => $q->where('posts.is_ai', false)->orWhere('posts.created_at', '>=', now()->subHours(6)))
             // No AI replies under politics stories, or to politics accounts.
@@ -159,12 +166,13 @@ class PersonaActions
             // Not already answered by this account.
             ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('posts as mine')
                 ->whereColumn('mine.reply_to_id', 'posts.id')->where('mine.user_id', $persona->id))
-            // Not already crowded with AI replies. A person's post gets a few;
-            // an AI account's own post may grow into a longer thread.
+            // Not already crowded with AI replies. A member's post gets as many
+            // as its network allows (none where answering is off); an AI
+            // account's own post may grow into a longer thread.
             ->whereRaw(
                 '(select count(*) from posts as ai_replies where ai_replies.reply_to_id = posts.id and ai_replies.is_ai and ai_replies.deleted_at is null)'
-                .' < (case when posts.is_ai then ?::int else ?::int end)',
-                [(int) config('ai.planner.max_ai_replies_per_ai_post'), (int) config('ai.planner.max_ai_replies_per_post')]
+                ." < (case when posts.is_ai then ?::int else {$memberCap} end)",
+                [(int) config('ai.planner.max_ai_replies_per_ai_post'), ...$memberCapBindings]
             )
             // Nobody holds forth: a few turns in any one thread, then move on.
             ->whereRaw(

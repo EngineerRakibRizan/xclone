@@ -48,6 +48,11 @@ class Settings
         // How automated profiles sound in every network. See App\Ai\Text\WritingNotes.
         'ai.writing.voice' => null,
         'ai.writing.avoid' => null,
+        'ai.writing.reply' => null,
+        // How profiles answer members' posts. See App\Ai\MemberReplies.
+        'ai.replies.mode' => 'all',
+        'ai.replies.per_post' => null, // falls back to ai.planner.max_ai_replies_per_post
+        'ai.replies.first_within' => 10,
         'mail.resend_key' => 'services.resend.key',
         'mail.from_address' => 'mail.from.address',
         'mail.from_name' => 'mail.from.name',

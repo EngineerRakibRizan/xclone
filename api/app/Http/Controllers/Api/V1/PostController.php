@@ -6,6 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\PostResource;
 use App\Models\Post;
 use App\Social\Engagement;
+use App\Ai\MemberReplies;
+use App\Jobs\AnswerMember;
+use App\Networks\AboutTheBusiness;
 use App\Social\PostPublisher;
 use App\Tenancy\CurrentNetwork;
 use Illuminate\Http\JsonResponse;
@@ -66,6 +69,12 @@ class PostController extends Controller
         }
 
         $post = $this->publisher->publish($viewer, $body, $parent, $data['reply_policy'] ?? 'everyone', null, $media);
+
+        // A member's post gets its first reply within the time the network has set.
+        if ($viewer->role === 'user' && ! $viewer->is_official && ! $viewer->is_hidden && $post->reply_policy === 'everyone'
+            && MemberReplies::answers($post->network_id, $body) && ! AboutTheBusiness::isForTheTeam($body, $post->network_id)) {
+            AnswerMember::schedule($post);
+        }
 
         return (new PostResource($this->find($request, $post->id)))
             ->response()->setStatusCode(201);

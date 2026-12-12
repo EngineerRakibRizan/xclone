@@ -171,15 +171,18 @@ class AboutTheBusinessTest extends TestCase
         $actions = app(PersonaActions::class);
         $this->write($this->member, 'Rates are staying higher for longer and that is fine by me.');
 
-        // A contrarian profile, which pushes back half the time with other profiles.
+        // Contrarian profiles, which push back half the time with other profiles.
+        // Each one is removed after its turn so the next can answer the member too.
         foreach (range(1, 12) as $n) {
             $profile = $this->profile();
             $profile->forceFill(['ai_profile' => [...$profile->ai_profile, 'outlook' => 'contrarian']])->save();
-            config(['ai.planner.max_ai_replies_per_post' => 50]);
             $actions->reply($profile);
+            Post::query()->where('user_id', $profile->id)->forceDelete();
         }
 
-        $moves = array_unique(array_map(fn (GenerationRequest $request) => $request->move, $this->asked));
+        $toMembers = array_filter($this->asked, fn (GenerationRequest $request) => ! $request->replyTo->is_ai);
+        $this->assertCount(12, $toMembers);
+        $moves = array_unique(array_map(fn (GenerationRequest $request) => $request->move, $toMembers));
         $this->assertNotEmpty($moves);
         $this->assertNotContains('pushback', $moves);
     }

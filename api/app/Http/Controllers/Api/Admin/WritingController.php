@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Admin;
 
+use App\Ai\MemberReplies;
 use App\Ai\Safety\MoneyClaims;
 use App\Ai\Safety\SafetyGate;
 use App\Ai\Safety\StyleCheck;
@@ -20,6 +21,7 @@ use App\Platform\Settings;
 use App\Tenancy\NetworkScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * How automated profiles write: notes for every network and for each one,
@@ -37,6 +39,7 @@ class WritingController extends Controller
         'Posts that name the business, or ask about trust, withdrawals or refunds, get no reply from a profile. They wait for your team on the Activity page.',
         'Profiles never claim to have invested, made money or withdrawn anything, and never promise returns or safety. Drafts that do are thrown away.',
         'Members are always answered warmly. Profiles may still say a trade or a market is risky.',
+        'No reply to members under 18, to posts that limit who can reply, or to posts about distress or self-harm.',
         'No invented facts, prices or news. Politics stays neutral.',
     ];
 
@@ -44,16 +47,31 @@ class WritingController extends Controller
 
     public function show(): JsonResponse
     {
-        return response()->json(['data' => ['notes' => WritingNotes::platform(), 'rules' => self::RULES]]);
+        return response()->json(['data' => [
+            'notes' => WritingNotes::platform(),
+            'replies' => MemberReplies::platform(),
+            'rules' => self::RULES,
+        ]]);
     }
 
+    /** Saves whichever of the notes and reply settings were sent; the rest stay as they are. */
     public function update(Request $request): JsonResponse
     {
-        $data = $this->validated($request);
+        $data = $this->validated($request, forNetwork: false);
 
-        $this->settings->set('ai.writing.voice', $data['voice'] ?? null);
-        $this->settings->set('ai.writing.avoid', $data['avoid'] ?? null);
+        foreach (['voice', 'avoid', 'reply'] as $field) {
+            if (array_key_exists($field, $data)) {
+                $this->settings->set("ai.writing.{$field}", trim((string) $data[$field]) ?: null);
+            }
+        }
+        foreach (['mode', 'per_post', 'first_within'] as $field) {
+            if (array_key_exists($field, $data['replies'] ?? [])) {
+                $this->settings->set("ai.replies.{$field}", $data['replies'][$field]);
+            }
+        }
+
         WritingNotes::forget();
+        MemberReplies::forget();
 
         return $this->show();
     }
@@ -65,18 +83,41 @@ class WritingController extends Controller
         return response()->json(['data' => [
             'notes' => WritingNotes::network($network->id),
             'everywhere' => WritingNotes::platform(),
+            // What this network has changed; a missing value follows the default.
+            'replies' => (object) MemberReplies::overrides($network->id),
+            'replies_default' => MemberReplies::platform(),
             'rules' => self::RULES,
         ]]);
     }
 
+    /** As update(), for one network. A reply setting sent as null goes back to the default. */
     public function updateNetwork(Request $request, int $id): JsonResponse
     {
         $network = Network::query()->findOrFail($id);
-        $data = $this->validated($request);
+        $data = $this->validated($request, forNetwork: true);
 
-        $notes = ['voice' => trim((string) ($data['voice'] ?? '')), 'avoid' => trim((string) ($data['avoid'] ?? ''))];
-        $network->forceFill(['ai_writing' => $notes['voice'] === '' && $notes['avoid'] === '' ? null : $notes])->save();
+        $notes = WritingNotes::network($network->id);
+        foreach (['voice', 'avoid', 'reply'] as $field) {
+            if (array_key_exists($field, $data)) {
+                $notes[$field] = trim((string) $data[$field]);
+            }
+        }
+
+        $replies = MemberReplies::overrides($network->id);
+        foreach (['mode', 'per_post', 'first_within'] as $field) {
+            if (array_key_exists($field, $data['replies'] ?? [])) {
+                $replies[$field] = $data['replies'][$field];
+            }
+        }
+        $replies = array_filter($replies, fn ($value) => $value !== null);
+
+        $network->forceFill([
+            'ai_writing' => array_filter($notes) === [] ? null : $notes,
+            'ai_replies' => $replies === [] ? null : $replies,
+        ])->save();
+
         WritingNotes::forget($network->id);
+        MemberReplies::forget();
 
         return $this->showNetwork($network->id);
     }
@@ -89,7 +130,7 @@ class WritingController extends Controller
     public function preview(Request $request, TextGenerators $generators, SafetyGate $gate): JsonResponse
     {
         $data = [
-            ...$this->validated($request),
+            ...$this->validated($request, forNetwork: false),
             ...$request->validate([
                 'network_id' => ['nullable', 'integer'],
                 'samples' => ['sometimes', 'boolean'],
@@ -97,10 +138,10 @@ class WritingController extends Controller
         ];
 
         $network = isset($data['network_id']) ? Network::query()->findOrFail($data['network_id']) : null;
-        $typed = ['voice' => trim((string) ($data['voice'] ?? '')), 'avoid' => trim((string) ($data['avoid'] ?? ''))];
+        $typed = ['voice' => trim((string) ($data['voice'] ?? '')), 'avoid' => trim((string) ($data['avoid'] ?? '')), 'reply' => trim((string) ($data['reply'] ?? ''))];
         $notes = $network
             ? ['platform' => WritingNotes::platform(), 'network' => $typed]
-            : ['platform' => $typed, 'network' => ['voice' => '', 'avoid' => '']];
+            : ['platform' => $typed, 'network' => ['voice' => '', 'avoid' => '', 'reply' => '']];
 
         $profile = $this->sampleProfile($network);
         $interest = (string) (($profile->ai_profile ?? [])['primary_interest'] ?? 'general-discussion');
@@ -116,9 +157,9 @@ class WritingController extends Controller
         ];
 
         [$generator] = $generators->for($network?->id);
-        $first = reset($requests);
+        // The reply to a member carries every kind of note, so it is the one shown.
         $result = [
-            'instructions' => Prompts::system()."\n\n----- One request -----\n\n".Prompts::user($first),
+            'instructions' => Prompts::system()."\n\n----- One request: a reply to a member -----\n\n".Prompts::user($requests['A reply to a member']),
             'writer' => $generator instanceof TemplateGenerator ? 'built-in' : 'ai',
             'samples' => [],
         ];
@@ -149,12 +190,20 @@ class WritingController extends Controller
         return response()->json(['data' => $result]);
     }
 
-    /** @return array{voice?: ?string, avoid?: ?string} */
-    private function validated(Request $request): array
+    /** @return array{voice?: ?string, avoid?: ?string, reply?: ?string, replies?: array<string, mixed>} */
+    private function validated(Request $request, bool $forNetwork): array
     {
+        // For a network, null means "as set for every network".
+        $empty = $forNetwork ? 'nullable' : 'required';
+
         return $request->validate([
             'voice' => ['nullable', 'string', 'max:'.WritingNotes::VOICE_MAX],
             'avoid' => ['nullable', 'string', 'max:'.WritingNotes::AVOID_MAX],
+            'reply' => ['nullable', 'string', 'max:'.WritingNotes::REPLY_MAX],
+            'replies' => ['sometimes', 'array'],
+            'replies.mode' => ['sometimes', $empty, Rule::in(MemberReplies::MODES)],
+            'replies.per_post' => ['sometimes', $empty, 'integer', 'min:1', 'max:'.MemberReplies::MAX_PER_POST],
+            'replies.first_within' => ['sometimes', $empty, 'integer', Rule::in(MemberReplies::FIRST_WITHIN)],
         ]);
     }
 

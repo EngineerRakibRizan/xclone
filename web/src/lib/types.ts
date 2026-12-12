@@ -483,12 +483,24 @@ export type Member = {
 };
 
 /** Notes on how automated profiles should write. */
-export type WritingNotes = { voice: string; avoid: string };
+export type WritingNotes = { voice: string; avoid: string; reply: string };
+
+/** How profiles answer members' posts. */
+export type MemberReplies = {
+  mode: "all" | "questions" | "off";
+  per_post: number;
+  /** Minutes within which the first reply arrives. */
+  first_within: number;
+};
 
 export type WritingSettings = {
   notes: WritingNotes;
   /** For one network: the notes that apply in every network as well. */
   everywhere?: WritingNotes;
+  /** For every network: the settings. For one: only what it has changed. */
+  replies: Partial<MemberReplies>;
+  /** For one network: the settings it follows where it has not changed them. */
+  replies_default?: MemberReplies;
   /** What holds whatever the notes say. */
   rules: string[];
 };

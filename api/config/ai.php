@@ -142,8 +142,9 @@ return [
         // answering each other in endless chains.
         'max_reply_depth' => 4,
 
-        // At most this many AI replies under any one post, so a person's
-        // post is never swamped.
+        // At most this many AI replies under any one member's post, so it is
+        // never swamped. The default for the dashboard's "Replies to members"
+        // setting, which can change it for every network or for one.
         'max_ai_replies_per_post' => 3,
 
         // A person's post is noticed, not swamped: at most this many AI

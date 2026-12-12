@@ -9,6 +9,7 @@ import { Button } from "@/components/ui";
 
 const VOICE_MAX = 1200;
 const AVOID_MAX = 600;
+const REPLY_MAX = 1200;
 
 /**
  * Notes on how automated profiles write: for every network, or for one.
@@ -17,6 +18,7 @@ const AVOID_MAX = 600;
 export function WritingNotesEditor({ initial, networkId, networkName }: { initial: WritingSettings; networkId?: number; networkName?: string }) {
   const [voice, setVoice] = useState(initial.notes.voice);
   const [avoid, setAvoid] = useState(initial.notes.avoid);
+  const [reply, setReply] = useState(initial.notes.reply ?? "");
   const [saved, setSaved] = useState(initial.notes);
   const [busy, setBusy] = useState<"save" | "prompt" | "samples" | null>(null);
   const [message, setMessage] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
@@ -24,14 +26,14 @@ export function WritingNotesEditor({ initial, networkId, networkName }: { initia
   const [showPrompt, setShowPrompt] = useState(false);
 
   const path = networkId ? `/api/padmin/networks/${networkId}/writing` : "/api/padmin/writing";
-  const changed = voice !== saved.voice || avoid !== saved.avoid;
+  const changed = voice !== saved.voice || avoid !== saved.avoid || reply !== (saved.reply ?? "");
   const where = networkName ? `in ${networkName}` : "in every network";
 
   async function save() {
     setBusy("save");
     setMessage(null);
     try {
-      const { data } = await request<{ data: WritingSettings }>(path, { method: "PUT", body: { voice, avoid } });
+      const { data } = await request<{ data: WritingSettings }>(path, { method: "PUT", body: { voice, avoid, reply } });
       setSaved(data.notes);
       setMessage({ tone: "good", text: "Saved. New posts and replies follow these notes within five minutes." });
     } catch (error) {
@@ -47,7 +49,7 @@ export function WritingNotesEditor({ initial, networkId, networkName }: { initia
     try {
       const { data } = await request<{ data: WritingPreview }>("/api/padmin/writing/preview", {
         method: "POST",
-        body: { voice, avoid, network_id: networkId, samples },
+        body: { voice, avoid, reply, network_id: networkId, samples },
       });
       // Loading the instructions keeps any samples already on screen.
       setPreview((before) => (samples ? data : { ...data, samples: before?.samples ?? [] }));
@@ -70,10 +72,11 @@ export function WritingNotesEditor({ initial, networkId, networkName }: { initia
       }
     >
       <div className="space-y-5">
-        {initial.everywhere && (initial.everywhere.voice || initial.everywhere.avoid) ? (
+        {initial.everywhere && (initial.everywhere.voice || initial.everywhere.avoid || initial.everywhere.reply) ? (
           <div className="rounded-xl bg-surface px-4 py-3 text-[0.9375rem]">
             <p className="font-semibold text-ink">Also applies here, from the notes for every network</p>
             {initial.everywhere.voice ? <p className="mt-1 text-ink-2">{initial.everywhere.voice}</p> : null}
+            {initial.everywhere.reply ? <p className="mt-1 text-ink-2">Answering members: {initial.everywhere.reply}</p> : null}
             {initial.everywhere.avoid ? <p className="mt-1 text-ink-2">Never mention: {initial.everywhere.avoid}</p> : null}
           </div>
         ) : null}
@@ -87,6 +90,16 @@ export function WritingNotesEditor({ initial, networkId, networkName }: { initia
           rows={5}
           placeholder="Most members here are new to trading. Keep things simple, friendly and practical. Talk about gold and forex more than crypto. Explain terms the first time they come up."
           hint={`Tone, focus, the kind of members to expect. ${voice.length}/${VOICE_MAX}`}
+        />
+        <TextArea
+          label="How to answer members' posts and questions"
+          name="reply"
+          value={reply}
+          onChange={(event) => setReply(event.target.value)}
+          maxLength={REPLY_MAX}
+          rows={4}
+          placeholder="Answer what they actually asked, in two or three sentences. Beginners get plain steps, not jargon. When it helps, end with a short question back so the conversation goes on."
+          hint={`Used only when a profile replies to a member. ${reply.length}/${REPLY_MAX}`}
         />
         <TextArea
           label="Never mention"

@@ -22,27 +22,30 @@ class WritingNotes
 
     public const AVOID_MAX = 600;
 
-    /** @return array{voice: string, avoid: string} */
+    public const REPLY_MAX = 1200;
+
+    /** @return array{voice: string, avoid: string, reply: string} */
     public static function platform(): array
     {
         return Cache::remember('writing-notes:platform', 300, fn () => [
             'voice' => (string) app(Settings::class)->get('ai.writing.voice'),
             'avoid' => (string) app(Settings::class)->get('ai.writing.avoid'),
+            'reply' => (string) app(Settings::class)->get('ai.writing.reply'),
         ]);
     }
 
-    /** @return array{voice: string, avoid: string} */
+    /** @return array{voice: string, avoid: string, reply: string} */
     public static function network(?int $networkId): array
     {
         if ($networkId === null) {
-            return ['voice' => '', 'avoid' => ''];
+            return ['voice' => '', 'avoid' => '', 'reply' => ''];
         }
 
         return Cache::remember("writing-notes:{$networkId}", 300, function () use ($networkId) {
             $saved = Network::query()->withoutGlobalScope(NetworkScope::class)->whereKey($networkId)->value('ai_writing');
             $saved = is_array($saved) ? $saved : (json_decode((string) $saved, true) ?: []);
 
-            return ['voice' => (string) ($saved['voice'] ?? ''), 'avoid' => (string) ($saved['avoid'] ?? '')];
+            return ['voice' => (string) ($saved['voice'] ?? ''), 'avoid' => (string) ($saved['avoid'] ?? ''), 'reply' => (string) ($saved['reply'] ?? '')];
         });
     }
 
@@ -64,8 +67,8 @@ class WritingNotes
     /**
      * The notes as they go into a request, or nothing when there are none.
      *
-     * @param  array{voice: string, avoid: string}|null  $platform  unsaved notes to try out, in place of the saved ones
-     * @param  array{voice: string, avoid: string}|null  $network
+     * @param  array{voice?: string, avoid?: string, reply?: string}|null  $platform  unsaved notes to try out, in place of the saved ones
+     * @param  array{voice?: string, avoid?: string, reply?: string}|null  $network
      * @return list<string>
      */
     public static function lines(GenerationRequest $request, ?array $platform = null, ?array $network = null): array
@@ -73,10 +76,14 @@ class WritingNotes
         $platform ??= self::platform();
         $network ??= self::network(self::networkFor($request));
 
-        $voice = array_filter([trim($platform['voice']), trim($network['voice'])]);
-        $avoid = array_filter([trim($platform['avoid']), trim($network['avoid'])]);
+        $voice = array_filter([trim($platform['voice'] ?? ''), trim($network['voice'] ?? '')]);
+        $avoid = array_filter([trim($platform['avoid'] ?? ''), trim($network['avoid'] ?? '')]);
+        // Only when answering a member: how to treat their posts and questions.
+        $reply = $request->replyTo && ! $request->replyTo->is_ai
+            ? array_filter([trim($platform['reply'] ?? ''), trim($network['reply'] ?? '')])
+            : [];
 
-        if ($voice === [] && $avoid === []) {
+        if ($voice === [] && $avoid === [] && $reply === []) {
             return [];
         }
 
@@ -84,6 +91,9 @@ class WritingNotes
 
         foreach ($voice as $note) {
             $lines[] = 'How to sound and what to focus on: '.self::clean($note);
+        }
+        foreach ($reply as $note) {
+            $lines[] = 'How to answer members: '.self::clean($note);
         }
         foreach ($avoid as $note) {
             $lines[] = 'Never mention: '.self::clean($note);

@@ -40,6 +40,7 @@ class Network extends Model
             'allow_own_ai_keys' => 'boolean',
             'allow_own_email_keys' => 'boolean',
             'ai_writing' => 'array',
+            'ai_replies' => 'array',
             // Stored encrypted; never included when the model is serialised.
             'ai_key' => 'encrypted',
             'mail_key' => 'encrypted',

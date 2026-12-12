@@ -7,6 +7,7 @@ import { count } from "@/lib/format";
 import type { AdminNetwork, AdminNetworkSummary, NetworkAiAccounts, WritingSettings } from "@/lib/types";
 import { money, Stat } from "@/components/admin/kit";
 import { NetworkEditor } from "@/components/admin/network-editor";
+import { MemberRepliesEditor } from "@/components/admin/member-replies";
 import { WritingNotesEditor } from "@/components/admin/writing-notes";
 import { AiAccounts } from "./ai-accounts";
 import { DeleteData } from "./delete-data";
@@ -53,6 +54,8 @@ async function Detail({ params }: { params: PageProps<"/platform/networks/[id]">
       </div>
 
       <AiAccounts networkId={network.id} networkName={network.name} initial={aiAccounts} />
+
+      <MemberRepliesEditor initial={writing} networkId={network.id} networkName={network.name} />
 
       <WritingNotesEditor initial={writing} networkId={network.id} networkName={network.name} />
 
